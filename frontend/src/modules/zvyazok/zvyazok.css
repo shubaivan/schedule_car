@@ -257,7 +257,8 @@
     color: var(--text);
     font: inherit;
 }
-.zv-people button span {
+/* Лише текстовий блок; аватар (.t-ava — теж span) не розтягувати в овал. */
+.zv-people button > span:not(.t-ava) {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -355,7 +356,7 @@
     gap: 8px;
     font-size: 14px;
 }
-.zv-members li span {
+.zv-members li > span:not(.t-ava) {
     flex: 1;
 }
 .zv-members small {
