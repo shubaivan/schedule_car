@@ -567,10 +567,10 @@
     width: 17%;
 }
 .s-table th:nth-child(4) {
-    width: 112px;
+    width: 124px;
 }
 .s-table th:nth-child(5) {
-    width: 150px;
+    width: 180px;
 }
 .s-table th:nth-child(6) {
     width: 82px;
@@ -587,13 +587,23 @@
     line-clamp: 3;
     overflow: hidden;
 }
-/* Статус, автор, контрагент — один рядок із трикрапкою. */
+/* Статус, контрагент — один рядок із трикрапкою. */
 .s-table td:nth-child(3),
-.s-table td:nth-child(4),
-.s-table td:nth-child(5) {
+.s-table td:nth-child(4) {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+/* Автор: .p-person — inline-flex (атомарний блок), трикрапка на td сховала б його цілком;
+   обрізаємо саме імʼя всередині, телефон лишається. */
+.s-table td:nth-child(5) {
+    white-space: nowrap;
+    overflow: hidden;
+}
+.s-table td:nth-child(5) .p-person {
+    display: flex;
+    max-width: 100%;
+    min-width: 0;
 }
 .s-table .s-status {
     display: inline-block;
@@ -616,7 +626,7 @@
         width: 80px;
     }
     .s-table th:nth-child(4) {
-        width: 96px;
+        width: 124px;
     }
     .s-table th:nth-child(6) {
         width: 66px;
@@ -635,7 +645,7 @@
         display: none;
     }
     .s-table th:nth-child(4) {
-        width: 92px;
+        width: 120px;
     }
     .s-table th:nth-child(6) {
         width: 62px;
