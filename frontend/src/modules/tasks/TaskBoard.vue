@@ -91,6 +91,7 @@ async function load() {
         }
         board.value = cols
         totals.value = t
+        exhausted.value = {}
         boardKey = key
         error.value = ''
         if (!picked) {
@@ -119,15 +120,21 @@ function mergeTail(fresh: TaskItem[], before: TaskItem[]): TaskItem[] {
 
 // --- догортання колонок ---
 const loadingMore = ref<Partial<Record<Column, boolean>>>({})
+/**
+ * Колонка, де догортання не додало жодної нової задачі (задача з хвоста стрибнула вгору
+ * й зсунула сторінки, або total застарів), — до наступного оновлення дошки більше не просимо,
+ * інакше мітка лишається видимою і запити йдуть по колу.
+ */
+const exhausted = ref<Partial<Record<Column, boolean>>>({})
 const visibleEnds = new Set<Column>()
-const ends = new Map<Element, Column>()
-let observer: IntersectionObserver | null = null
+/** Своя мітка й свій спостерігач на колонку: на десктопі корінь — прокрутка колонки (rootMargin працює). */
+const ends = new Map<Column, { el: Element; observer: IntersectionObserver }>()
 
 const hasMore = (key: Column) => !!board.value && !!totals.value && board.value[key].length < Math.min(totals.value[key], MAX)
 const capped = (key: Column) => !!board.value && !!totals.value && board.value[key].length >= MAX && totals.value[key] > MAX
 
 async function loadMore(key: Column) {
-    if (!board.value || loadingMore.value[key] || !hasMore(key)) return
+    if (!board.value || loadingMore.value[key] || exhausted.value[key] || !hasMore(key)) return
     const seq = request
     const key0 = boardKey
     loadingMore.value = { ...loadingMore.value, [key]: true }
@@ -136,10 +143,13 @@ async function loadMore(key: Column) {
         // Дошку тим часом перезавантажили (інший фільтр чи автооновлення) — сторінка застаріла.
         if (seq !== request || key0 !== boardKey || !board.value || !totals.value) return
         const seen = new Set(board.value[key].map((t) => t.id))
-        board.value = { ...board.value, [key]: [...board.value[key], ...page.items.filter((t) => !seen.has(t.id))] }
+        const added = page.items.filter((t) => !seen.has(t.id))
+        board.value = { ...board.value, [key]: [...board.value[key], ...added] }
         totals.value = { ...totals.value, [key]: page.total }
-        // Порожня сторінка при «є ще» — total застарів; не крутимось по колу.
-        if (!page.items.length) totals.value = { ...totals.value, [key]: board.value[key].length }
+        if (!added.length) {
+            exhausted.value = { ...exhausted.value, [key]: true }
+            return
+        }
     } catch (e) {
         error.value = session.handle(e)
         return
@@ -155,32 +165,41 @@ function moreVisible() {
     for (const key of visibleEnds) void loadMore(key)
 }
 
+function unwatchEnd(key: Column) {
+    ends.get(key)?.observer.disconnect()
+    ends.delete(key)
+    visibleEnds.delete(key)
+}
+
 function watchEnd(key: Column, el: unknown) {
-    if (!(el instanceof Element)) return
-    if (!observer) {
-        observer = new IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    const col = ends.get(entry.target)
-                    if (!col) continue
-                    if (entry.isIntersecting) {
-                        visibleEnds.add(col)
-                        void loadMore(col)
-                    } else visibleEnds.delete(col)
-                }
-            },
-            { rootMargin: '0px 0px 300px 0px' },
-        )
+    // Vue кличе ref з null і при кожному перерендері (потім — з тим самим елементом), і коли
+    // v-if прибрав мітку. Прибираємо спостерігача лише якщо мітки справді вже немає в документі.
+    if (!(el instanceof Element)) {
+        void nextTick(() => {
+            const end = ends.get(key)
+            if (end && !end.el.isConnected) unwatchEnd(key)
+        })
+        return
     }
-    if (ends.has(el)) return
-    for (const [old, col] of ends) {
-        if (col === key) {
-            observer.unobserve(old)
-            ends.delete(old)
-        }
-    }
-    ends.set(el, key)
+    if (ends.get(key)?.el === el) return
+    unwatchEnd(key)
+    // Десктоп: колонка гортається сама — корінь вона, і запас 300px підтягує наперед.
+    // Телефон: гортається сторінка — корінь екран.
+    const body = el.closest('.p-col-body')
+    const root = body && /(auto|scroll)/.test(getComputedStyle(body).overflowY) ? body : null
+    const observer = new IntersectionObserver(
+        (entries) => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    visibleEnds.add(key)
+                    void loadMore(key)
+                } else visibleEnds.delete(key)
+            }
+        },
+        { root, rootMargin: '0px 0px 300px 0px' },
+    )
     observer.observe(el)
+    ends.set(key, { el, observer })
 }
 
 function keepQuery(extra: Record<string, string | undefined> = {}) {
@@ -309,7 +328,7 @@ onMounted(() => {
     window.addEventListener(TASK_SAVED, load)
 })
 onBeforeUnmount(() => {
-    observer?.disconnect()
+    for (const key of [...ends.keys()]) unwatchEnd(key)
     window.clearTimeout(reread)
     window.clearTimeout(debounce)
     window.removeEventListener('keydown', onKey)
@@ -387,9 +406,10 @@ onBeforeUnmount(() => {
                             <TaskCard v-for="t in board[c.key]" :key="t.id" :task="t" :show-status="c.status" :selected="t.id === openId" @open="open($event, c.key)" />
                             <div v-if="!board[c.key].length" class="p-empty">{{ c.empty }}</div>
                             <template v-else-if="totals && totals[c.key] > board[c.key].length">
-                                <div v-if="hasMore(c.key)" :ref="(el) => watchEnd(c.key, el)" class="p-col-end" data-testid="board-more">
+                                <div v-if="hasMore(c.key) && !exhausted[c.key]" :ref="(el) => watchEnd(c.key, el)" class="p-col-end" data-testid="board-more">
                                     {{ loadingMore[c.key] ? 'Завантажуємо…' : 'Завантажено ' + board[c.key].length + ' з ' + totals[c.key] }}
                                 </div>
+                                <div v-else-if="hasMore(c.key)" class="p-col-end">Завантажено {{ board[c.key].length }} з {{ totals[c.key] }}</div>
                                 <div v-else-if="capped(c.key)" class="p-col-end">
                                     Показано {{ board[c.key].length }} з {{ totals[c.key] }} — решту знайдіть фільтром угорі або в «Пошуку».
                                 </div>

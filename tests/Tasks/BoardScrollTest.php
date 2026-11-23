@@ -94,6 +94,12 @@ class BoardScrollTest extends WebTestCase
         self::assertResponseStatusCodeSame(400);
     }
 
+    public function testAnonymousGets401(): void
+    {
+        $this->client->request('GET', '/api/tasks/board/column?col=done&offset=30');
+        self::assertResponseStatusCodeSame(401);
+    }
+
     public function testOthersTasksStayHidden(): void
     {
         $author = $this->user('author');
