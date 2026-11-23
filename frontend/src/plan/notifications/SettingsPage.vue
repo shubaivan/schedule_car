@@ -260,6 +260,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
     gap: 12px;
 }
 .p-nset .p-card {
+    min-width: 0;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--p-r, 10px);
@@ -344,6 +345,7 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
 .p-nset-table th[scope='row'] {
     text-align: left;
     font-weight: 500;
+    white-space: normal;
 }
 .p-nset-table td {
     text-align: center;
@@ -355,6 +357,8 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
     accent-color: var(--accent);
 }
 .p-nset-imp {
+    display: inline-block;
+    white-space: nowrap;
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 6px;
@@ -373,11 +377,16 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
     margin: 0;
 }
 @media (max-width: 760px) {
+    .p-nset-table th,
+    .p-nset-table td {
+        padding: 8px 4px;
+    }
     .p-nset-table td {
         width: 56px;
     }
     .p-nset-table thead th {
         font-size: 11.5px;
+        white-space: normal;
     }
 }
 </style>
