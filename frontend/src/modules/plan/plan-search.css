@@ -547,45 +547,108 @@
     background: #fde68a;
     color: inherit;
 }
-@media (max-width: 760px) {
+/*
+ * Колонки таблиці. Ширина — від місця, яке є в самої таблиці (container query), а не від екрана:
+ * з відкритою праворуч задачею чи у вузькому вікні «Назва» стискалась до однієї літери, і назва
+ * файлу йшла стовпчиком по літері (Олександр 23.11). «Назва» має гарантовані 200px; на вузькому
+ * ховаємо «Контрагента» й «Автора», решту колонок стискаємо; ще вужче — гортання вбік.
+ */
+.s-table-wrap {
+    container-type: inline-size;
+}
+.s-table {
+    table-layout: fixed;
+    min-width: 520px;
+}
+.s-table th:nth-child(1) {
+    width: 96px;
+}
+.s-table th:nth-child(3) {
+    width: 17%;
+}
+.s-table th:nth-child(4) {
+    width: 112px;
+}
+.s-table th:nth-child(5) {
+    width: 150px;
+}
+.s-table th:nth-child(6) {
+    width: 82px;
+}
+.s-table td {
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+/* Назва — по словах, не більше трьох рядків; повна — у підказці. */
+.s-table td.t a {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+/* Статус, автор, контрагент — один рядок із трикрапкою. */
+.s-table td:nth-child(3),
+.s-table td:nth-child(4),
+.s-table td:nth-child(5) {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.s-table .s-status {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: top;
+}
+@container (max-width: 820px) {
     .s-table th:nth-child(3),
     .s-table td:nth-child(3),
     .s-table th:nth-child(5),
     .s-table td:nth-child(5) {
         display: none;
     }
-}
-.s-table {
-    table-layout: fixed;
-}
-.s-table th:nth-child(1) {
-    width: 105px;
-}
-.s-table th:nth-child(3) {
-    width: 19%;
-}
-.s-table th:nth-child(4) {
-    width: 110px;
-}
-.s-table th:nth-child(5) {
-    width: 130px;
-}
-.s-table th:nth-child(6) {
-    width: 82px;
-}
-.s-table td {
-    overflow-wrap: anywhere;
-    white-space: normal;
-}
-@media (max-width: 760px) {
+    .s-table {
+        min-width: 420px;
+    }
     .s-table th:nth-child(1) {
-        width: 78px;
+        width: 80px;
     }
     .s-table th:nth-child(4) {
-        width: 86px;
+        width: 96px;
     }
     .s-table th:nth-child(6) {
-        width: 64px;
+        width: 66px;
+    }
+}
+/* Зовсім вузько (задача відкрита праворуч): у «Типі» лише значок — місце віддаємо назві. */
+@container (max-width: 470px) {
+    .s-table {
+        min-width: 340px;
+    }
+    .s-table th:nth-child(1) {
+        width: 36px;
+        font-size: 0;
+    }
+    .s-table td.k .lbl {
+        display: none;
+    }
+    .s-table th:nth-child(4) {
+        width: 92px;
+    }
+    .s-table th:nth-child(6) {
+        width: 62px;
+    }
+}
+/* Найвужча ліва панель (вікно ~1100px з відкритою задачею): ховаємо й дату — назва важливіша. */
+@container (max-width: 360px) {
+    .s-table {
+        min-width: 260px;
+    }
+    .s-table th:nth-child(6),
+    .s-table td:nth-child(6) {
+        display: none;
     }
 }
 @media (max-width: 760px) {

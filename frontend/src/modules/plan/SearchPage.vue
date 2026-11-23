@@ -675,18 +675,21 @@ onBeforeUnmount(() => {
                                     :class="{ sel: i === sel, open: h.subject.type === 'task' && h.subject.id === openId }"
                                     @click="onClick($event, h, i)"
                                 >
-                                    <td class="k">{{ GROUP_ICON[h.group] }} {{ h.docLabel }}</td>
+                                    <td class="k" :title="h.docLabel">
+                                        {{ GROUP_ICON[h.group] }}
+                                        <span class="lbl">{{ h.docLabel }}</span>
+                                    </td>
                                     <td class="t">
-                                        <a :href="hitHref(h)" @click.stop="onClick($event, h, i)">
+                                        <a :href="hitHref(h)" :title="h.title.map((p) => p.t).join('')" @click.stop="onClick($event, h, i)">
                                             <template v-for="(p, k) in h.title" :key="k">
                                                 <mark v-if="p.m">{{ p.t }}</mark>
                                                 <template v-else>{{ p.t }}</template>
                                             </template>
                                         </a>
                                     </td>
-                                    <td>{{ h.client ?? '' }}</td>
+                                    <td :title="h.client ?? undefined">{{ h.client ?? '' }}</td>
                                     <td>
-                                        <span v-if="h.statusLabel" class="s-status" :class="{ closed: h.closed }">{{ h.statusLabel }}</span>
+                                        <span v-if="h.statusLabel" class="s-status" :class="{ closed: h.closed }" :title="h.statusLabel">{{ h.statusLabel }}</span>
                                     </td>
                                     <td><PersonName v-if="h.author" :person="h.author" :link="false" tel /></td>
                                     <td class="d">{{ fmt(h.at) }}</td>
