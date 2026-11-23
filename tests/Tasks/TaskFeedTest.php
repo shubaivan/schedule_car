@@ -148,6 +148,7 @@ class TaskFeedTest extends WebTestCase
         $this->login($worker);
         $chronicle = $this->row($this->get('/api/tasks/chronicle'), $task['id']);
         $board = $this->get('/api/tasks/board');
+        unset($board['totals']);
         $card = null;
         foreach ($board as $column) {
             foreach ($column as $item) {
@@ -165,7 +166,7 @@ class TaskFeedTest extends WebTestCase
         // Директор бачить задачу на дошці й у Хроніці, але не бере в ній участі — «+N» немає ніде.
         $director = $this->user(WorkRole::Director, 'agd');
         $this->login($director);
-        foreach ($this->get('/api/tasks/board') as $column) {
+        foreach (array_diff_key($this->get('/api/tasks/board'), ['totals' => true]) as $column) {
             foreach ($column as $item) {
                 if ($item['id'] === $task['id']) {
                     self::assertSame(0, $item['unread']);

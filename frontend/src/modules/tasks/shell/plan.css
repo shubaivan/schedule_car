@@ -591,6 +591,13 @@ body.p-noscroll {
     text-align: center;
     font-size: 13px;
 }
+/* Кінець завантаженої частини колонки: тут спрацьовує догортання. */
+.p-col-end {
+    color: var(--text-muted);
+    padding: 10px 8px 14px;
+    text-align: center;
+    font-size: 12px;
+}
 .p-skel {
     height: 92px;
     border-radius: var(--p-r);

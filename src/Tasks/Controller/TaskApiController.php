@@ -37,6 +37,18 @@ class TaskApiController extends TasksController
 {
     private const int LIST_LIMIT = 200;
 
+    /** Колонки дошки => скільки задач у першій сторінці. */
+    private const array BOARD_COLUMNS = ['chronicle' => 30, 'messages' => 30, 'new' => 60, 'work' => 60, 'done' => 30];
+
+    /** Догортання колонки — по стільки задач. */
+    private const int BOARD_PAGE = 50;
+
+    /** Стеля однієї колонки: далі — фільтр або «Пошук» (Олександр 23.11: «весь список»). */
+    private const int BOARD_MAX = 500;
+
+    /** «Мої повідомлення»: скільки останніх задач зі своїми коментарями/відмітками розглядати. */
+    private const int MESSAGES_IDS = 2000;
+
     public function __construct(
         private TaskRepository $tasks,
         private TaskMessageRepository $messages,
@@ -152,25 +164,96 @@ class TaskApiController extends TasksController
     /**
      * Дошка: Хроніка · Мої повідомлення · Нова заявка · В роботі · Виконана
      * (колонки — за відповіддю клієнта 13.11.2026).
+     *
+     * Колонка показує перші N задач, решту дошка догортає (column()); totals — скільки
+     * всього в кожній колонці. ?n[done]=130 — скільки вже завантажено (автооновлення
+     * дошки не скидає догорнуте назад до перших 30), не більше BOARD_MAX.
      */
     #[Route('/board', name: 'api_tasks_board', methods: ['GET'])]
     public function board(Request $request): JsonResponse
     {
         $me = $this->me();
-        $filters = [
+        $filters = self::boardFilters($request);
+        $loaded = $request->query->all('n');
+
+        $columns = [];
+        $totals = [];
+
+        foreach (self::BOARD_COLUMNS as $col => $default) {
+            $limit = min(self::BOARD_MAX, max($default, (int) ($loaded[$col] ?? 0)));
+            [$tasks, $totals[$col]] = $this->boardColumn($me, $col, $filters, 0, $limit);
+            $columns[$col] = $tasks;
+        }
+
+        return self::compact($this->json([...$this->boardItems($me, $columns), 'totals' => $totals]));
+    }
+
+    /** Догорнути колонку дошки: ?col=done&offset=30&limit=50 (+ ті самі q і label). */
+    #[Route('/board/column', name: 'api_tasks_board_column', methods: ['GET'])]
+    public function boardColumnPage(Request $request): JsonResponse
+    {
+        $me = $this->me();
+        $col = (string) $request->query->get('col', '');
+
+        if (! isset(self::BOARD_COLUMNS[$col])) {
+            return $this->json(['error' => 'Невідома колонка'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $offset = max(0, min(self::BOARD_MAX, $request->query->getInt('offset')));
+        // Не далі стелі: за нею дошка просить уточнити фільтр.
+        $limit = min(self::BOARD_PAGE, max(1, $request->query->getInt('limit', self::BOARD_PAGE)), self::BOARD_MAX - $offset);
+        [$tasks, $total] = $this->boardColumn($me, $col, self::boardFilters($request), $offset, max(1, $limit));
+
+        if ($limit < 1) {
+            $tasks = [];
+        }
+
+        return self::compact($this->json(['items' => $this->boardItems($me, [$col => $tasks])[$col], 'total' => $total, 'max' => self::BOARD_MAX]));
+    }
+
+    /** @return array{q: ?string, label: ?int} */
+    private static function boardFilters(Request $request): array
+    {
+        return [
             'q' => $request->query->get('q') ?: null,
             'label' => $request->query->getInt('label') ?: null,
         ];
+    }
 
-        $columns = [
+    /**
+     * Сторінка однієї колонки і скільки в ній усього.
+     *
+     * @param array{q: ?string, label: ?int} $filters
+     *
+     * @return array{0: Task[], 1: int}
+     */
+    private function boardColumn(TelegramUser $me, string $col, array $filters, int $offset, int $limit): array
+    {
+        [$filters, $order] = match ($col) {
             // «Хроніка» — усі задачі, де я присутній (автор, учасник, через відділ); директор і адмін — усі.
-            'chronicle' => $this->tasks->search($me, $filters, 30),
-            'messages' => $this->tasks->search($me, [...$filters, 'ids' => $this->tasks->myMessages($me)], 30),
-            'new' => $this->tasks->search($me, [...$filters, 'status' => [TaskStatus::New]], 60),
-            'work' => $this->tasks->search($me, [...$filters, 'status' => [TaskStatus::InWork, TaskStatus::Approval, TaskStatus::Approved, TaskStatus::Waiting]], 60, 'due'),
-            'done' => $this->tasks->search($me, [...$filters, 'status' => [TaskStatus::Done, TaskStatus::Rejected]], 30),
-        ];
+            'chronicle' => [$filters, 'activity'],
+            'messages' => [[...$filters, 'ids' => $this->tasks->myMessages($me, self::MESSAGES_IDS)], 'activity'],
+            'new' => [[...$filters, 'status' => [TaskStatus::New]], 'activity'],
+            'work' => [[...$filters, 'status' => [TaskStatus::InWork, TaskStatus::Approval, TaskStatus::Approved, TaskStatus::Waiting]], 'due'],
+            default => [[...$filters, 'status' => [TaskStatus::Done, TaskStatus::Rejected]], 'activity'],
+        };
 
+        $tasks = $this->tasks->search($me, $filters, $limit, $order, $offset);
+        // Неповна перша сторінка — це і є все; інакше рахуємо окремим COUNT.
+        $total = $offset === 0 && count($tasks) < $limit ? count($tasks) : $this->tasks->countMatching($me, $filters);
+
+        return [$tasks, $total];
+    }
+
+    /**
+     * Картки для колонок: непрочитане, останній коментар, файли — одним заходом на всі.
+     *
+     * @param array<string, Task[]> $columns
+     *
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function boardItems(TelegramUser $me, array $columns): array
+    {
         $ids = [];
 
         foreach ($columns as $tasks) {
@@ -191,7 +274,7 @@ class TaskApiController extends TasksController
             return $memo[(int) $t->getId()] ??= $this->presenter->listItem($t, $unread, $last, $files);
         };
 
-        return self::compact($this->json(array_map(static fn (array $tasks) => array_map($item, $tasks), $columns)));
+        return array_map(static fn (array $tasks) => array_values(array_map($item, $tasks)), $columns);
     }
 
     /**

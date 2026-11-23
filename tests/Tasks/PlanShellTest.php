@@ -248,7 +248,10 @@ class PlanShellTest extends WebTestCase
     /** @return array<string, mixed> */
     private function card(int $taskId): array
     {
-        foreach ($this->get('/api/tasks/board') as $column) {
+        $board = $this->get('/api/tasks/board');
+        unset($board['totals']);
+
+        foreach ($board as $column) {
             foreach ($column as $item) {
                 if ($item['id'] === $taskId) {
                     return $item;

@@ -85,7 +85,7 @@ class TaskRepository extends ServiceEntityRepository
      *
      * @return Task[]
      */
-    public function search(TelegramUser $user, array $filters, int $limit = 60, string $order = 'activity'): array
+    public function search(TelegramUser $user, array $filters, int $limit = 60, string $order = 'activity', int $offset = 0): array
     {
         $qb = $this->filtered($user, $filters);
 
@@ -105,7 +105,7 @@ class TaskRepository extends ServiceEntityRepository
 
         $ids = array_map(
             static fn (array $row) => (int) $row['id'],
-            $idQuery->setMaxResults($limit)->getQuery()->getArrayResult(),
+            $idQuery->setFirstResult($offset)->setMaxResults($limit)->getQuery()->getArrayResult(),
         );
 
         if ($ids === []) {

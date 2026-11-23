@@ -217,7 +217,16 @@ export interface Dashboard {
     warehouse: { shipmentsToday: number; receiptsToday: number; movesWeek: number; repair: number; items: number } | null
 }
 
-export type Board = Record<'chronicle' | 'messages' | 'new' | 'work' | 'done', TaskItem[]>
+export type BoardColumn = 'chronicle' | 'messages' | 'new' | 'work' | 'done'
+export type Board = Record<BoardColumn, TaskItem[]>
+/** Відповідь дошки: колонки + скільки всього в кожній (решту догортає boardColumn). */
+export type BoardResponse = Board & { totals: Record<BoardColumn, number> }
+export interface BoardPage {
+    items: TaskItem[]
+    total: number
+    /** Стеля колонки: далі — уточнити фільтр. */
+    max: number
+}
 
 export interface StaffRow extends Person {
     firstName: string | null
@@ -291,11 +300,19 @@ export interface TrashedTask {
 export const tasksApi = {
     meta: () => call<TasksMeta>('/api/tasks/meta'),
     dashboard: () => call<Dashboard>('/api/tasks/dashboard'),
-    board: (q: string, label: number | null) => {
+    /** loaded — скільки вже догорнуто в колонках: автооновлення не скидає їх до першої сторінки. */
+    board: (q: string, label: number | null, loaded: Partial<Record<BoardColumn, number>> = {}) => {
         const params = new URLSearchParams()
         if (q) params.set('q', q)
         if (label) params.set('label', String(label))
-        return call<Board>('/api/tasks/board?' + params.toString())
+        for (const [col, n] of Object.entries(loaded)) if (n) params.set(`n[${col}]`, String(n))
+        return call<BoardResponse>('/api/tasks/board?' + params.toString())
+    },
+    boardColumn: (col: BoardColumn, offset: number, q: string, label: number | null) => {
+        const params = new URLSearchParams({ col, offset: String(offset) })
+        if (q) params.set('q', q)
+        if (label) params.set('label', String(label))
+        return call<BoardPage>('/api/tasks/board/column?' + params.toString())
     },
     get: (id: number) => call<TaskDetail>(`/api/tasks/${id}`),
     /** У кошик (30 днів — відновлення). */

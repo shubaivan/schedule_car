@@ -6,7 +6,7 @@ import TaskCard from './TaskCard.vue'
 import TaskView from './TaskView.vue'
 import Icon from './shell/Icon.vue'
 import { TASK_SAVED, useMobile } from './shell/nav'
-import { tasksApi, type Board } from './api'
+import { tasksApi, type Board, type TaskItem } from './api'
 import { useTasks } from './store'
 import { useSession } from '../../app/store'
 
@@ -19,6 +19,10 @@ import { useSession } from '../../app/store'
  * (адреса /tasks/board/:id), дошка лишається на місці — з фільтрами й прокруткою,
  * зліва лишається одна активна колонка. ↑/↓ (або J/K) — сусідня задача, Esc — закрити.
  * На телефоні — вкладки замість колонок, задача відкривається на весь екран.
+ *
+ * Колонка догортається до кінця (Олександр 23.11, «як у Планфіксі»): мітка внизу
+ * колонки потрапила в поле зору — підвантажуємо ще 50 (IntersectionObserver), до стелі 500;
+ * автооновлення просить стільки, скільки вже догорнуто, тож список не стрибає назад до 30.
  */
 type Column = keyof Board
 
@@ -29,6 +33,10 @@ const router = useRouter()
 const mobile = useMobile()
 
 const board = ref<Board | null>(null)
+/** Скільки задач у колонці всього (не лише завантажених). */
+const totals = ref<Record<Column, number> | null>(null)
+/** Стеля однієї колонки на сервері (TaskApiController::BOARD_MAX). */
+const MAX = 500
 const q = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const label = ref<number | null>(null)
 const error = ref('')
@@ -62,28 +70,117 @@ function smartColumn(b: Board): Column {
 let debounce: number | undefined
 // Кожне завантаження має номер: застосовуємо лише найсвіжішу відповідь, жодне не губимо.
 let request = 0
+/** Фільтр, під яким завантажено дошку: новий фільтр — колонки знову з першої сторінки. */
+let boardKey = ''
+const filterKey = () => q.value.trim() + '|' + (label.value ?? '')
 async function load() {
     const seq = ++request
+    const key = filterKey()
+    const current = board.value
+    const same = key === boardKey && current !== null
+    const loaded: Partial<Record<Column, number>> = {}
+    if (same) for (const c of COLUMNS) loaded[c.key] = current[c.key].length
     try {
         await store.load()
-        const fresh = await tasksApi.board(q.value.trim(), label.value)
+        const fresh = await tasksApi.board(q.value.trim(), label.value, loaded)
         if (seq !== request) return
-        board.value = fresh
+        const { totals: t, ...cols } = fresh
+        // Поки йшла відповідь, колонку могли догорнути — хвіст не губимо (без дублів).
+        if (same && boardKey === key && board.value) {
+            for (const c of COLUMNS) cols[c.key] = mergeTail(cols[c.key], board.value[c.key])
+        }
+        board.value = cols
+        totals.value = t
+        boardKey = key
         error.value = ''
         if (!picked) {
             picked = true
-            active.value = smartColumn(fresh)
+            active.value = smartColumn(cols)
             // Людина могла вже піти з дошки, поки йшла відповідь, — не тягнемо її назад.
             if (route.name === 'tasks-board') router.replace({ name: 'tasks-board', params: route.params, query: keepQuery({ col: active.value }) })
         }
         // Задачу відкрили з посилання: зліва — колонка, де вона є.
-        if (openId.value && !fresh[active.value].some((t) => t.id === openId.value)) {
-            const home = COLUMNS.find((c) => fresh[c.key].some((t) => t.id === openId.value))
+        if (openId.value && !cols[active.value].some((t) => t.id === openId.value)) {
+            const home = COLUMNS.find((c) => cols[c.key].some((t) => t.id === openId.value))
             if (home) active.value = home.key
         }
+        void nextTick(moreVisible)
     } catch (e) {
         if (seq === request) error.value = session.handle(e)
     }
+}
+
+/** Свіжа сторінка + те, що було догорнуто далі неї (без задач, які вже є у свіжій). */
+function mergeTail(fresh: TaskItem[], before: TaskItem[]): TaskItem[] {
+    if (before.length <= fresh.length) return fresh
+    const seen = new Set(fresh.map((t) => t.id))
+    return [...fresh, ...before.slice(fresh.length).filter((t) => !seen.has(t.id))]
+}
+
+// --- догортання колонок ---
+const loadingMore = ref<Partial<Record<Column, boolean>>>({})
+const visibleEnds = new Set<Column>()
+const ends = new Map<Element, Column>()
+let observer: IntersectionObserver | null = null
+
+const hasMore = (key: Column) => !!board.value && !!totals.value && board.value[key].length < Math.min(totals.value[key], MAX)
+const capped = (key: Column) => !!board.value && !!totals.value && board.value[key].length >= MAX && totals.value[key] > MAX
+
+async function loadMore(key: Column) {
+    if (!board.value || loadingMore.value[key] || !hasMore(key)) return
+    const seq = request
+    const key0 = boardKey
+    loadingMore.value = { ...loadingMore.value, [key]: true }
+    try {
+        const page = await tasksApi.boardColumn(key, board.value[key].length, q.value.trim(), label.value)
+        // Дошку тим часом перезавантажили (інший фільтр чи автооновлення) — сторінка застаріла.
+        if (seq !== request || key0 !== boardKey || !board.value || !totals.value) return
+        const seen = new Set(board.value[key].map((t) => t.id))
+        board.value = { ...board.value, [key]: [...board.value[key], ...page.items.filter((t) => !seen.has(t.id))] }
+        totals.value = { ...totals.value, [key]: page.total }
+        // Порожня сторінка при «є ще» — total застарів; не крутимось по колу.
+        if (!page.items.length) totals.value = { ...totals.value, [key]: board.value[key].length }
+    } catch (e) {
+        error.value = session.handle(e)
+        return
+    } finally {
+        loadingMore.value = { ...loadingMore.value, [key]: false }
+    }
+    // Мітка все ще видно (високий екран) — ще сторінку.
+    await nextTick()
+    if (visibleEnds.has(key)) void loadMore(key)
+}
+
+function moreVisible() {
+    for (const key of visibleEnds) void loadMore(key)
+}
+
+function watchEnd(key: Column, el: unknown) {
+    if (!(el instanceof Element)) return
+    if (!observer) {
+        observer = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    const col = ends.get(entry.target)
+                    if (!col) continue
+                    if (entry.isIntersecting) {
+                        visibleEnds.add(col)
+                        void loadMore(col)
+                    } else visibleEnds.delete(col)
+                }
+            },
+            { rootMargin: '0px 0px 300px 0px' },
+        )
+    }
+    if (ends.has(el)) return
+    for (const [old, col] of ends) {
+        if (col === key) {
+            observer.unobserve(old)
+            ends.delete(old)
+        }
+    }
+    ends.set(el, key)
+    observer.observe(el)
 }
 
 function keepQuery(extra: Record<string, string | undefined> = {}) {
@@ -212,6 +309,7 @@ onMounted(() => {
     window.addEventListener(TASK_SAVED, load)
 })
 onBeforeUnmount(() => {
+    observer?.disconnect()
     window.clearTimeout(reread)
     window.clearTimeout(debounce)
     window.removeEventListener('keydown', onKey)
@@ -272,7 +370,7 @@ onBeforeUnmount(() => {
                     @click="pick(c.key)"
                 >
                     {{ c.title }}
-                    <span class="n">{{ board ? board[c.key].length : '·' }}</span>
+                    <span class="n">{{ totals ? totals[c.key] : '·' }}</span>
                     <span v-if="unreadIn(c.key)" class="u" :title="unreadIn(c.key) + ' непрочитаних'">{{ unreadIn(c.key) }}</span>
                 </button>
             </div>
@@ -282,12 +380,20 @@ onBeforeUnmount(() => {
                     <header class="p-col-head">
                         <span class="name">{{ c.title }}</span>
                         <span v-if="board && unreadIn(c.key)" class="u">+{{ unreadIn(c.key) }}</span>
-                        <span class="n">{{ board ? board[c.key].length : '' }}</span>
+                        <span class="n">{{ totals ? totals[c.key] : '' }}</span>
                     </header>
                     <div class="p-col-body">
                         <template v-if="board">
                             <TaskCard v-for="t in board[c.key]" :key="t.id" :task="t" :show-status="c.status" :selected="t.id === openId" @open="open($event, c.key)" />
                             <div v-if="!board[c.key].length" class="p-empty">{{ c.empty }}</div>
+                            <template v-else-if="totals && totals[c.key] > board[c.key].length">
+                                <div v-if="hasMore(c.key)" :ref="(el) => watchEnd(c.key, el)" class="p-col-end" data-testid="board-more">
+                                    {{ loadingMore[c.key] ? 'Завантажуємо…' : 'Завантажено ' + board[c.key].length + ' з ' + totals[c.key] }}
+                                </div>
+                                <div v-else-if="capped(c.key)" class="p-col-end">
+                                    Показано {{ board[c.key].length }} з {{ totals[c.key] }} — решту знайдіть фільтром угорі або в «Пошуку».
+                                </div>
+                            </template>
                         </template>
                         <template v-else>
                             <div v-for="i in 3" :key="i" class="p-skel" />
