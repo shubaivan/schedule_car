@@ -284,6 +284,37 @@ class PlanSearchTest extends WebTestCase
         self::assertSame($this->search(['q' => ''])['total'], $this->search(['q' => '№'])['total'], 'Сам знак номера — не запит');
     }
 
+    /**
+     * «оп 1» (Олександр 24.11): слова поруч і в тому ж порядку — першими за будь-якого
+     * сортування; задачі, де «оп» і «1» є, але окремо, лишаються в результатах нижче,
+     * «топ 1» фразою не вважається. Одне слово сортується як раніше.
+     */
+    public function testAdjacentWordsComeFirst(): void
+    {
+        $manager = $this->user(WorkRole::Manager, 'phrase-mgr');
+        $this->login($manager);
+        $u = uniqid();
+        $phrase = $this->send('POST', '/api/tasks', ['title' => 'Сходові марші ' . $u, 'description' => "1СМ30 = 7 120 грн\nОП 1 = 1 050 (640x360x380)"]);
+        $apart = $this->send('POST', '/api/tasks', ['title' => 'Опорні подушки ' . $u, 'description' => 'Ціна: ОП-6.4.4. - 1470 грн з ПДВ']);
+        $top = $this->send('POST', '/api/tasks', ['title' => 'Топ 1 позицій ' . $u, 'description' => 'оп — окремо']);
+
+        foreach (['recent', 'relevance'] as $sort) {
+            $ids = array_column(array_column($this->search(['q' => 'оп 1', 'type' => 'task', 'sort' => $sort, 'limit' => 100])['hits'], 'subject'), 'id');
+            self::assertContains($phrase['id'], $ids, $sort);
+            self::assertContains($apart['id'], $ids, $sort . ': обидва слова окремо — теж знаходимо');
+            self::assertContains($top['id'], $ids, $sort);
+            self::assertSame($phrase['id'], $ids[0], $sort . ': фраза першою, хоч задача й старша');
+        }
+
+        // «Новіші» без фрази: «топ 1» не фраза, тож старша «оп 1» не обганяє її за датою лише як фраза.
+        $recent = array_column(array_column($this->search(['q' => 'оп 1', 'type' => 'task', 'sort' => 'recent', 'limit' => 100])['hits'], 'subject'), 'id');
+        self::assertLessThan(array_search($apart['id'], $recent, true), array_search($top['id'], $recent, true), 'без фрази — за датою');
+
+        // Одне слово — як і було: новіші першими.
+        $single = array_column(array_column($this->search(['q' => $u, 'type' => 'task', 'sort' => 'recent'])['hits'], 'subject'), 'id');
+        self::assertSame([$top['id'], $apart['id'], $phrase['id']], $single);
+    }
+
     public function testSavedSearchesBelongToTheirOwner(): void
     {
         $me = $this->user(WorkRole::Manager, 'sv-me');

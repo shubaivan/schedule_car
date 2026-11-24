@@ -150,12 +150,16 @@ class PlanSearch
         $where = implode(' AND ', $base);
         $all = implode(' AND ', array_values($flags) ?: ['TRUE']);
         $rank = $this->rank($terms, $params);
-        $order = $terms !== [] && $query->sort === 'relevance' ? 'rank DESC, updated_at DESC, id DESC' : 'updated_at DESC, id DESC';
+        $phrase = $this->phrase($terms, $params);
+        // Кілька слів: документи, де вони стоять поруч і в тому ж порядку («оп 1» → «ОП 1 = 1 050»),
+        // — першими за будь-якого сортування; далі — як обрано (Олександр 24.11).
+        $lead = $phrase !== '0' ? 'phrase DESC, ' : '';
+        $order = $lead . ($terms !== [] && $query->sort === 'relevance' ? 'rank DESC, updated_at DESC, id DESC' : 'updated_at DESC, id DESC');
         $page = ' LIMIT ' . ($query->limit + 1) . ' OFFSET ' . $query->offset;
 
         return [
-            'facets' => $this->facetSql($where, $flags, $rank, $order, $page),
-            'hits' => "SELECT x.id FROM (SELECT d.id, d.updated_at, {$rank} AS rank FROM search_document d WHERE {$where} AND {$all}) x ORDER BY {$order}{$page}",
+            'facets' => $this->facetSql($where, $flags, $rank . ' AS rank, ' . $phrase . ' AS phrase', $order, $page),
+            'hits' => "SELECT x.id FROM (SELECT d.id, d.updated_at, {$rank} AS rank, {$phrase} AS phrase FROM search_document d WHERE {$where} AND {$all}) x ORDER BY {$order}{$page}",
             'count' => "SELECT COUNT(*) FROM search_document d WHERE {$where} AND {$all}",
             'params' => $params,
             'types' => $types,
@@ -216,6 +220,26 @@ class PlanSearch
     public function seesWarehouse(TelegramUser $viewer): bool
     {
         return $this->warehouse->isEnabled() && $this->access->can($viewer, PlanCapability::WarehouseView);
+    }
+
+    /**
+     * 1/0: слова запиту стоять у тексті поруч і в тому ж порядку, перше — з початку слова
+     * («оп 1» знаходить «ОП 1 = 1 050», але не «топ 1»). Для одного слова — '0'.
+     * Рахується лише по вже знайдених рядках (усі слова є), тож індекс не потрібен.
+     *
+     * @param list<string> $terms
+     * @param array<string, mixed> $params
+     */
+    private function phrase(array $terms, array &$params): string
+    {
+        if (count($terms) < 2) {
+            return '0';
+        }
+
+        $escaped = (string) preg_replace('/[\\\\.^$|?*+()\[\]{}]/', '\\\\$0', implode(' ', $terms));
+        $params['phrase'] = "(^|[^0-9a-zа-яёіїєґ'])" . $escaped;
+
+        return 'CASE WHEN d.search_text ~ :phrase THEN 1 ELSE 0 END';
     }
 
     /**
@@ -405,7 +429,7 @@ class PlanSearch
      *
      * @param array<string, string> $flags
      */
-    private function facetSql(string $where, array $flags, string $rank, string $order, string $page): string
+    private function facetSql(string $where, array $flags, string $columns, string $order, string $page): string
     {
         $names = ['type', 'status', 'author', 'executor', 'client', 'department'];
         $select = [];
@@ -443,7 +467,7 @@ class PlanSearch
         }
 
         return 'WITH m AS MATERIALIZED (
-                SELECT d.id, d.updated_at, ' . $rank . ' AS rank, d.doc_type, d.status, d.author_id, d.executor_ids, d.department_ids, d.client, ' . implode(', ', $select) . '
+                SELECT d.id, d.updated_at, ' . $columns . ', d.doc_type, d.status, d.author_id, d.executor_ids, d.department_ids, d.client, ' . implode(', ', $select) . '
                   FROM search_document d WHERE ' . $where . $first . ' LIMIT ' . (self::FACET_CAP + 1) . "
              )
              SELECT 'total' AS dim, '' AS key, COUNT(*) AS n FROM m WHERE " . $except(null) . "
