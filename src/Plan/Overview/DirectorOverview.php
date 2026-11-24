@@ -106,9 +106,10 @@ final class DirectorOverview
 
     /**
      * «Чекають моєї відповіді»: коментарі в задачах, де мене відмітили (@Ім'я), а я
-     * після них у цій задачі ще нічого не написав. Рішення директора в задачах немає
-     * (15.11.2026) — питання ставлять відміткою в чаті, відповідь закриває рядок.
-     * Найстаріші — першими; закриті задачі й видалені повідомлення не рахуються.
+     * їх ще не прочитав і після них у цій задачі нічого не написав. Рішення директора в задачах немає
+     * (15.11.2026) — питання ставлять відміткою в чаті. Рядок закриває відповідь АБО прочитання
+     * (відкрив задачу — task_read дійшов до цього повідомлення): часто відповідь не потрібна
+     * (Олександр 24.11). Найстаріші — першими; закриті задачі й видалені повідомлення не рахуються.
      *
      * @return array{items: list<array<string, mixed>>, total: int}
      */
@@ -120,6 +121,7 @@ final class DirectorOverview
               AND m.author_id IS DISTINCT FROM :me
               AND t.status NOT IN (:closed)
               AND " . $visible . "
+              AND NOT EXISTS (SELECT 1 FROM task_read rd WHERE rd.task_id = m.task_id AND rd.user_id = :me AND rd.last_message_id >= m.id)
               AND NOT EXISTS (SELECT 1 FROM task_message a WHERE a.task_id = m.task_id AND a.id > m.id
                                  AND a.author_id = :me AND a.kind = 'comment' AND a.deleted_at IS NULL)";
         $params = [...$params, 'me' => (int) $me->getId(), 'closed' => [TaskStatus::Done->value, TaskStatus::Rejected->value]];

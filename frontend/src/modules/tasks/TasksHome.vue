@@ -216,7 +216,7 @@ useLiveRefresh(() => load(), { pollMs: 30000, debounceMs: 1000 })
 
             <div class="ov-grid">
                 <div class="ov-main">
-                    <!-- (2) Чекають моєї відповіді: мене відмітили в чаті задачі, я ще не відповів -->
+                    <!-- (2) Чекають моєї відповіді: мене відмітили в чаті задачі, я ще не прочитав і не відповів -->
                     <section id="replies" class="t-panel ov-decide ov-replies" :class="{ calm: !data.replies.total }" data-testid="ov-replies">
                         <h2>
                             💬 Чекають моєї відповіді
@@ -243,7 +243,7 @@ useLiveRefresh(() => load(), { pollMs: 30000, debounceMs: 1000 })
                             Показати ще {{ data.replies.items.length - REPLIES_SHOWN }}
                         </button>
                         <div v-if="data.replies.total > data.replies.items.length" class="ov-more">
-                            Показано найстаріші {{ data.replies.items.length }} з {{ data.replies.total }} — відповідайте, і список оновиться.
+                            Показано найстаріші {{ data.replies.items.length }} з {{ data.replies.total }} — відкрийте або дайте відповідь, і список оновиться.
                         </div>
                     </section>
 

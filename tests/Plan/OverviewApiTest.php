@@ -230,6 +230,46 @@ class OverviewApiTest extends WebTestCase
         self::assertSame([], $data['replies']['items']);
     }
 
+    /**
+     * Олександр 24.11: часто відповідь на відмітку не потрібна — досить прочитати.
+     * Відкрив задачу (task_read дійшов до повідомлення) — рядок зникає; нова відмітка після
+     * прочитання знову з'являється; інший відмічений, що ще не читав, її бачить.
+     */
+    public function testReadingTheMentionClearsAwaitingReply(): void
+    {
+        $director = $this->user(WorkRole::Director, SupplyRole::Director);
+        $manager = $this->user(WorkRole::Manager, SupplyRole::Manager);
+        $other = $this->user(WorkRole::Production, SupplyRole::Worker);
+        $task = $this->task('Креслення КМД', $manager, [], members: [$director, $other]);
+        $service = self::getContainer()->get(TaskService::class);
+
+        $first = $service->post($task, $manager, 'До відома: креслення в задачі.', [], [(int) $director->getId(), (int) $other->getId()]);
+
+        $this->client->loginUser($director);
+        self::assertSame([$first->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // Відкрив задачу — прочитав, відповідати не треба.
+        $this->get('/api/tasks/' . $task->getId());
+        $data = $this->get('/api/plan/overview');
+        self::assertSame(0, $data['replies']['total']);
+        self::assertSame(0, $data['kpi']['replies']);
+
+        // Нова відмітка після прочитання — знову в списку.
+        $task = $this->em->find(Task::class, $task->getId()) ?? self::fail('task');
+        $manager = $this->em->find(TelegramUser::class, $manager->getId()) ?? self::fail('manager');
+        $second = $service->post($task, $manager, 'А тут потрібна відповідь: термін?', [], [(int) $director->getId()]);
+        self::assertSame([$second->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // «Прочитано» зі списку (без відкриття) — теж закриває.
+        $this->client->request('POST', '/api/tasks/' . $task->getId() . '/read');
+        self::assertResponseIsSuccessful();
+        self::assertSame(0, $this->get('/api/plan/overview')['replies']['total']);
+
+        // Інший відмічений ще не читав — у нього лишається.
+        $this->client->loginUser($other);
+        self::assertSame([$first->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+    }
+
     public function testTaskStatusesHaveNoDirectorDecision(): void
     {
         $director = $this->user(WorkRole::Director, SupplyRole::Director);
