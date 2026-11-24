@@ -264,6 +264,8 @@ class TaskPresenter
                 'thumb' => $ready ? $base . '/thumb' : null,
                 'view' => $ready && $a->getKind() === TaskAttachment::KIND_IMAGE ? $base . '/view' : null,
                 'page' => $a->isPaged() ? $base . '/page/' : null,
+                // Друк: PDF (офісні — уже перетворені на PDF для превʼю).
+                'print' => $a->isPaged() && $a->getPages() ? $base . '/print' : null,
                 'inline' => $base . '/inline',
                 'download' => $base . '/download',
             ],

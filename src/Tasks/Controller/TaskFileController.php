@@ -7,6 +7,7 @@ use App\Tasks\Service\AttachmentStorage;
 use App\Tasks\Service\PreviewGenerator;
 use App\Tasks\Service\TaskPolicy;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
@@ -41,15 +42,35 @@ class TaskFileController extends TasksController
     }
 
     #[Route('/page/{page}', name: 'api_tasks_file_page', methods: ['GET'], requirements: ['page' => '\d+'])]
-    public function page(TaskAttachment $attachment, int $page): Response
+    public function page(TaskAttachment $attachment, int $page, Request $request): Response
     {
-        $path = $this->previews->page($this->allowed($attachment), $page);
+        $path = $this->previews->page($this->allowed($attachment), $page, $request->query->getBoolean('hd'));
 
         if ($path === null) {
             throw $this->createNotFoundException();
         }
 
         return $this->image($attachment, $path);
+    }
+
+    /** PDF для друку: сам PDF або офісний документ, уже перетворений на PDF для превʼю. */
+    #[Route('/print', name: 'api_tasks_file_print', methods: ['GET'])]
+    public function print(TaskAttachment $attachment): Response
+    {
+        $this->allowed($attachment);
+        $path = $attachment->isPaged() ? $this->storage->pdf($attachment) : '';
+
+        if ($path === '' || ! is_file($path)) {
+            throw $this->createNotFoundException();
+        }
+
+        $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'application/pdf']);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $name = pathinfo($attachment->getOriginalName(), PATHINFO_FILENAME) . '.pdf';
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, $name, 'file-' . $attachment->getId() . '.pdf');
+        $response->setPrivate();
+
+        return $response;
     }
 
     #[Route('/inline', name: 'api_tasks_file_inline', methods: ['GET'])]

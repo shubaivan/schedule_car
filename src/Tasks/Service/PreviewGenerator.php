@@ -23,6 +23,8 @@ class PreviewGenerator
     private const int THUMB = 640;
     private const int VIEW = 1920;
     private const int PAGE = 1600;
+    /** Сторінка «для читання дрібного» (креслення A1–A0): лише на вимогу при збільшенні. */
+    private const int PAGE_HD = 4096;
 
     public function __construct(
         private AttachmentStorage $storage,
@@ -60,17 +62,20 @@ class PreviewGenerator
         }
     }
 
-    /** Сторінка PDF у JPEG; малюємо один раз і кешуємо. */
-    public function page(TaskAttachment $attachment, int $page): ?string
+    /**
+     * Сторінка PDF у JPEG; малюємо один раз і кешуємо. $hd — велика (PAGE_HD), її переглядач
+     * просить лише при збільшенні, щоб на кресленнях читався дрібний шрифт (Олександр 23.11).
+     */
+    public function page(TaskAttachment $attachment, int $page, bool $hd = false): ?string
     {
         if (! $attachment->isPaged() || $page < 1 || $page > (int) $attachment->getPages()) {
             return null;
         }
 
-        $target = $this->storage->page($attachment, $page);
+        $target = $this->storage->page($attachment, $page, $hd);
 
         if (! is_file($target)) {
-            $this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE, $target);
+            $this->renderPdfPage($this->storage->pdf($attachment), $page, $hd ? self::PAGE_HD : self::PAGE, $target);
         }
 
         return is_file($target) ? $target : null;
@@ -194,13 +199,19 @@ class PreviewGenerator
 
     private function renderPdfPage(string $pdf, int $page, int $size, string $target): void
     {
-        $base = substr($target, 0, -4);
+        // Малюємо в тимчасовий файл і переносимо: два одночасні запити тієї самої сторінки
+        // не віддадуть недописаний JPEG.
+        $base = substr($target, 0, -4) . '.tmp-' . bin2hex(random_bytes(4));
         $process = new Process([
             'pdftoppm', '-f', (string) $page, '-l', (string) $page,
             '-scale-to', (string) $size, '-jpeg', '-jpegopt', 'quality=82',
             '-singlefile', $pdf, $base,
         ]);
-        $process->setTimeout(30)->run();
+        $process->setTimeout(60)->run();
+
+        if (is_file($base . '.jpg')) {
+            rename($base . '.jpg', $target);
+        }
     }
 
     private function load(string $path, string $mime): ?GdImage

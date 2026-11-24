@@ -204,9 +204,9 @@ class AttachmentStorage
             : $this->original($attachment);
     }
 
-    public function page(TaskAttachment $attachment, int $page): string
+    public function page(TaskAttachment $attachment, int $page, bool $hd = false): string
     {
-        return $this->previewDir($attachment) . '/page-' . $page . '.jpg';
+        return $this->previewDir($attachment) . '/page-' . $page . ($hd ? '-hd' : '') . '.jpg';
     }
 
     /** Остаточне видалення файлу вкладення й усіх його превʼю (кошик задач, tasks:trash:purge). */
