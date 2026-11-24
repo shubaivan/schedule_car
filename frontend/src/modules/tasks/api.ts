@@ -48,7 +48,7 @@ export interface Attachment {
     height: number | null
     uploadedBy: string | null
     createdAt: string
-    urls: { thumb: string | null; view: string | null; page: string | null; inline: string; download: string }
+    urls: { thumb: string | null; view: string | null; page: string | null; print?: string | null; inline: string; download: string }
 }
 
 export type EventType = 'comment' | 'file' | 'created' | 'status' | 'closed' | 'members' | 'updated'

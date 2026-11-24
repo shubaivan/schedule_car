@@ -264,7 +264,30 @@ class TasksApiTest extends WebTestCase
             self::assertSame(1, $pdf['pages']);
             $this->client->request('GET', $pdf['urls']['page'] . '1');
             self::assertResponseIsSuccessful();
+            $normal = getimagesizefromstring((string) $this->client->getInternalResponse()->getContent());
+
+            // Збільшення в переглядачі: сторінка у високій якості — окремий, більший файл.
+            $this->client->request('GET', $pdf['urls']['page'] . '1?hd=1');
+            self::assertResponseIsSuccessful();
+            self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));
+            $big = getimagesizefromstring((string) $this->client->getInternalResponse()->getContent());
+            self::assertIsArray($normal);
+            self::assertIsArray($big);
+            self::assertSame(4096, max($big[0], $big[1]));
+            self::assertGreaterThan(max($normal[0], $normal[1]), max($big[0], $big[1]));
         }
+
+        // Друк: PDF віддається як PDF; у фото посилання на друк немає (друкує сам переглядач).
+        self::assertNull($image['urls']['print']);
+        if ($pdf['pages']) {
+            self::assertSame('/api/tasks/files/' . $pdf['id'] . '/print', $pdf['urls']['print']);
+            $this->client->request('GET', $pdf['urls']['print']);
+            self::assertResponseIsSuccessful();
+            self::assertSame('application/pdf', $this->client->getResponse()->headers->get('Content-Type'));
+            self::assertStringStartsWith('inline;', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
+        }
+        $this->client->request('GET', '/api/tasks/files/' . $image['id'] . '/print');
+        self::assertResponseStatusCodeSame(404);
 
         $this->client->request('GET', $image['urls']['thumb']);
         self::assertResponseIsSuccessful();

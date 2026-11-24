@@ -41,6 +41,7 @@ const PATHS: Record<string, string> = {
     warehouse: 'M3 21V8l9-5 9 5v13M7 21v-8h10v8M7 17h10',
     truck: 'M1 4h13v12H1zM14 9h4l3 3v4h-7M5.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM18.5 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
     menu: 'M3 6h18M3 12h18M3 18h18',
+    printer: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z',
 }
 
 withDefaults(defineProps<{ name: string; size?: number; stroke?: number }>(), { size: 20, stroke: 1.8 })
