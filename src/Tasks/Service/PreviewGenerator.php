@@ -78,7 +78,12 @@ class PreviewGenerator
             $this->renderPdfPage($this->storage->pdf($attachment), $page, $hd ? self::PAGE_HD : self::PAGE, $target);
         }
 
-        return is_file($target) ? $target : null;
+        if (is_file($target)) {
+            return $target;
+        }
+
+        // Велику не вдалось намалювати (таймаут, збій) — віддаємо звичайну, переглядач її покаже.
+        return $hd ? $this->page($attachment, $page) : null;
     }
 
     public static function available(): array
@@ -199,18 +204,33 @@ class PreviewGenerator
 
     private function renderPdfPage(string $pdf, int $page, int $size, string $target): void
     {
-        // Малюємо в тимчасовий файл і переносимо: два одночасні запити тієї самої сторінки
-        // не віддадуть недописаний JPEG.
+        // Малюємо в тимчасовий файл і переносимо лише вдалий результат: два одночасні запити
+        // тієї самої сторінки не віддадуть недописаний JPEG, а збій чи таймаут не лишить у кеші
+        // битого файлу (наступний запит спробує ще раз).
         $base = substr($target, 0, -4) . '.tmp-' . bin2hex(random_bytes(4));
+        $tmp = $base . '.jpg';
         $process = new Process([
             'pdftoppm', '-f', (string) $page, '-l', (string) $page,
             '-scale-to', (string) $size, '-jpeg', '-jpegopt', 'quality=82',
             '-singlefile', $pdf, $base,
         ]);
-        $process->setTimeout(60)->run();
 
-        if (is_file($base . '.jpg')) {
-            rename($base . '.jpg', $target);
+        try {
+            $process->setTimeout(60)->run();
+            $ok = $process->isSuccessful() && is_file($tmp) && filesize($tmp) > 0 && getimagesize($tmp) !== false;
+        } catch (Throwable $e) {
+            $this->logger->warning('pdftoppm failed', ['page' => $page, 'size' => $size, 'error' => $e->getMessage()]);
+            $ok = false;
+        }
+
+        if ($ok) {
+            rename($tmp, $target);
+
+            return;
+        }
+
+        if (is_file($tmp)) {
+            unlink($tmp);
         }
     }
 

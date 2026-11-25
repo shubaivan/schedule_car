@@ -174,7 +174,40 @@ watch([scale, () => box.w, layout], () => {
     }
 })
 const imageSrc = computed(() => (file.value && hd[file.value.id] ? file.value.urls.inline : (file.value?.urls.view ?? '')))
-const pageSrc = (n: number) => (file.value.urls.page ?? '') + n + (hd[file.value.id] ? '?hd=1' : '')
+// Велика сторінка — лише для сторінок, які зараз на екрані (не для сусідніх, що довантажились
+// ліниво): на сервері кожна — кілька секунд pdftoppm. Раз узяту велику тримаємо.
+// Не вдалась (помилка завантаження) — лишається звичайна.
+const inView = reactive(new Set<number>())
+const hdPages = reactive<Record<string, 'on' | 'failed'>>({})
+const pageKey = (n: number) => `${file.value.id}:${n}`
+const pageObserver =
+    typeof IntersectionObserver === 'undefined'
+        ? null
+        : new IntersectionObserver((entries) => {
+              for (const e of entries) {
+                  const n = Number((e.target as HTMLElement).dataset.page)
+                  if (e.isIntersecting) inView.add(n)
+                  else inView.delete(n)
+              }
+          })
+watch(
+    [scrollEl, () => pages.value.length],
+    async () => {
+        pageObserver?.disconnect()
+        inView.clear()
+        await nextTick()
+        scrollEl.value?.querySelectorAll<HTMLElement>('.pagebox[data-page]').forEach((el) => pageObserver?.observe(el))
+    },
+    { flush: 'post' },
+)
+watch([() => (file.value ? hd[file.value.id] : false), () => [...inView]], ([on]) => {
+    if (!on) return
+    for (const n of inView) if (!hdPages[pageKey(n)]) hdPages[pageKey(n)] = 'on'
+})
+const pageSrc = (n: number) => (file.value.urls.page ?? '') + n + (hdPages[pageKey(n)] === 'on' ? '?hd=1' : '')
+function pageError(n: number, e: Event) {
+    if ((e.target as HTMLImageElement).src.endsWith('?hd=1')) hdPages[pageKey(n)] = 'failed'
+}
 function imageLoaded(e: Event) {
     const img = e.target as HTMLImageElement
     // Розмір беремо зі звичайного превʼю: оригінал більший, але масштаб рахуємо від превʼю.
@@ -394,6 +427,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
     resizeObserver?.disconnect()
+    pageObserver?.disconnect()
     panEnd()
     cancelAnimationFrame(pinchFrame)
     printFrame?.remove()
@@ -502,8 +536,16 @@ onBeforeUnmount(() => {
                     @touchcancel="pinchEnd"
                 >
                     <template v-for="n in pages" :key="n">
-                        <div class="pagebox" :class="{ sideways }" :style="pageStyle(n)">
-                            <img class="page" :src="pageSrc(n)" :alt="'Сторінка ' + n" loading="lazy" draggable="false" @load="pageLoaded(n, $event)" />
+                        <div class="pagebox" :class="{ sideways }" :style="pageStyle(n)" :data-page="n">
+                            <img
+                                class="page"
+                                :src="pageSrc(n)"
+                                :alt="'Сторінка ' + n"
+                                loading="lazy"
+                                draggable="false"
+                                @load="pageLoaded(n, $event)"
+                                @error="pageError(n, $event)"
+                            />
                         </div>
                         <div class="pg">{{ n }} / {{ pages.length }}</div>
                     </template>
@@ -606,7 +648,7 @@ onBeforeUnmount(() => {
 .t-zoom {
     position: absolute;
     left: 50%;
-    bottom: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
     display: flex;
     align-items: center;
