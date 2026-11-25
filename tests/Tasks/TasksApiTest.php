@@ -7,9 +7,11 @@ use App\Enum\AccessStatus;
 use App\Security\LoginIdentity;
 use App\Supply\Entity\Department;
 use App\Tasks\Entity\Task;
+use App\Tasks\Entity\TaskAttachment;
 use App\Tasks\Enum\TaskStatus;
 use App\Tasks\Enum\WorkRole;
 use App\Tasks\Exception\TaskException;
+use App\Tasks\Service\AttachmentStorage;
 use App\Tasks\Service\PreviewGenerator;
 use App\Tasks\Service\TaskService;
 use DateTimeImmutable;
@@ -301,10 +303,42 @@ class TasksApiTest extends WebTestCase
         // «+N» — як у Хроніці: подія «створено» + коментар (TaskFeedRepository::UNREAD).
         self::assertSame(2, $this->unread($task['id']));
 
-        // Чужий — ні.
+        // Чужий — ні (і друк, і велика сторінка).
         $this->login($outsider);
         $this->client->request('GET', $image['urls']['download']);
         self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', '/api/tasks/files/' . $pdf['id'] . '/print');
+        self::assertResponseStatusCodeSame(404);
+        $this->client->request('GET', '/api/tasks/files/' . $pdf['id'] . '/page/1?hd=1');
+        self::assertResponseStatusCodeSame(404);
+
+        if (PreviewGenerator::available()['pdftoppm']) {
+            $this->assertBrokenHdPageFallsBackToNormal($manager, (int) $pdf['id']);
+        }
+    }
+
+    /**
+     * Велику сторінку не вдалось намалювати (битий PDF, таймаут) — віддаємо звичайну
+     * сторінку, а битий чи порожній JPEG у кеші не лишається (наступний запит спробує знову).
+     */
+    private function assertBrokenHdPageFallsBackToNormal(TelegramUser $manager, int $id): void
+    {
+        $attachment = $this->em->find(TaskAttachment::class, $id) ?? self::fail('attachment');
+        $storage = self::getContainer()->get(AttachmentStorage::class);
+        $normal = $storage->page($attachment, 1);
+        $hd = $storage->page($attachment, 1, true);
+        self::assertFileExists($normal);
+        if (is_file($hd)) {
+            unlink($hd);
+        }
+        file_put_contents($storage->pdf($attachment), '%PDF-1.4 broken');
+
+        $this->login($manager);
+        $this->client->request('GET', '/api/tasks/files/' . $id . '/page/1?hd=1');
+        self::assertResponseIsSuccessful();
+        self::assertSame((string) file_get_contents($normal), (string) $this->client->getInternalResponse()->getContent());
+        self::assertFileDoesNotExist($hd);
+        self::assertSame([], glob(dirname($normal) . '/*.tmp-*') ?: []);
     }
 
     public function testDangerousFilesAreRefusedByContentNotByClaimedType(): void

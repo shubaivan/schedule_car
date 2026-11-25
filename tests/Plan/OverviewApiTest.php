@@ -268,6 +268,14 @@ class OverviewApiTest extends WebTestCase
         // Інший відмічений ще не читав — у нього лишається.
         $this->client->loginUser($other);
         self::assertSame([$first->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // «Прочитати все» (Хроніка) — теж прочитання: блок порожніє, хоч задачу й не відкривали.
+        // Так задумано; Олександру про це сказано в повідомленні про реліз.
+        $this->client->request('POST', '/api/tasks/chronicle/read-all');
+        self::assertResponseIsSuccessful();
+        $data = $this->get('/api/plan/overview');
+        self::assertSame(0, $data['replies']['total']);
+        self::assertSame(0, $data['kpi']['replies']);
     }
 
     public function testTaskStatusesHaveNoDirectorDecision(): void
