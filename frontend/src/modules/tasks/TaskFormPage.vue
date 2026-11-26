@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { userPresent } from '../../app/attention'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import TaskForm from './TaskForm.vue'
@@ -23,7 +24,8 @@ const error = ref('')
 onMounted(async () => {
     if (!props.id) return
     try {
-        task.value = await tasksApi.get(Number(props.id))
+        // Форма чат не показує: нічого не прочитуємо, якщо людини немає (автооновлення сторінки).
+        task.value = await tasksApi.get(Number(props.id), userPresent())
     } catch (e) {
         error.value = session.handle(e)
     }

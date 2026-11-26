@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useIdleReloadHold } from '../../app/idleReload'
+import { onUserBack, userPresent } from '../../app/attention'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../tasks/Avatar.vue'
@@ -274,7 +275,8 @@ async function refreshChat() {
     if (stick) await markRead()
 }
 async function markRead() {
-    if (!chat.value || !messages.value.length || document.hidden) return
+    // Прочитано лише при людині біля екрана (app/attention.ts); повернеться — onUserBack нижче дочитає.
+    if (!chat.value || !messages.value.length || !userPresent()) return
     const last = messages.value[messages.value.length - 1].id
     if (last <= chat.value.lastReadId) return
     chat.value.lastReadId = (await zvApi.read(chat.value.id, last)).lastReadId
@@ -284,6 +286,11 @@ async function markRead() {
         row.mentions = 0
     }
 }
+// Людина повернулась до відкритого чату (стрічка внизу) — позначаємо прочитаним те, що прийшло без неї.
+const offBack = onUserBack(() => {
+    if (chat.value && nearBottom()) void markRead().catch(() => undefined)
+})
+onBeforeUnmount(offBack)
 
 watch(
     chatId,

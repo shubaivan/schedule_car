@@ -130,12 +130,22 @@ class TaskFeedController extends TasksController
         return $this->json($this->feed->unreadCounts($me));
     }
 
-    /** «Прочитано» зі списку, не відкриваючи задачу. */
+    /**
+     * «Прочитано» зі списку, не відкриваючи задачу; або з відкритої задачі, коли людина повернулась
+     * до екрана — тоді upTo: лише те, що вона бачила, а не те, що могло прийти пізніше.
+     */
     #[Route('/{id}/read', name: 'api_tasks_read', methods: ['POST'], requirements: ['id' => '\d+'])]
-    public function read(Task $task): JsonResponse
+    public function read(Task $task, Request $request): JsonResponse
     {
         $me = $this->guard($task);
-        $this->service->markRead($task, $me);
+        $raw = $this->payload($request)['upTo'] ?? null;
+
+        if ($raw !== null && (! is_int($raw) || $raw < 1)) {
+            return $this->error('upTo — номер повідомлення.');
+        }
+        $upTo = (int) $raw;
+        // Не далі за останнє повідомлення задачі: майбутні повідомлення наперед не прочитуються.
+        $this->service->markRead($task, $me, $upTo > 0 ? min($upTo, $this->messages->lastId($task)) : null);
 
         return $this->json($this->feed->unreadCounts($me));
     }

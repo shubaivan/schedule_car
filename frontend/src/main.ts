@@ -4,6 +4,7 @@ import App from './App.vue'
 import { router } from './app/router'
 import { installStaleChunkRecovery } from './app/staleChunks'
 import { installIdleReload } from './app/idleReload'
+import { installAttention } from './app/attention'
 import './shared/styles.css'
 import { applyTheme } from './modules/tasks/shell/theme'
 
@@ -12,6 +13,9 @@ applyTheme()
 
 // Стара вкладка після деплою: зниклий лінивий файл → одне перезавантаження (див. staleChunks.ts).
 installStaleChunkRecovery(router)
+
+// Чи людина біля екрана (для «прочитано») — до першого запиту задачі.
+installAttention()
 
 createApp(App).use(createPinia()).use(router).mount('#app')
 

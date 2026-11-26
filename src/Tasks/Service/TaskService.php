@@ -472,6 +472,15 @@ class TaskService
         }
     }
 
+    /** Докуди людина прочитала задачу (0 — ще не відкривала), нічого не змінюючи. */
+    public function readMark(Task $task, TelegramUser $user): int
+    {
+        return (int) $this->em->getConnection()->fetchOne(
+            'SELECT last_message_id FROM task_read WHERE task_id = :task AND user_id = :user',
+            ['task' => $task->getId(), 'user' => $user->getId()],
+        );
+    }
+
     /**
      * Одним запитом (upsert), щоб два одночасні відкриття задачі не впали на uniq_task_read.
      * Позначка лише росте: старіша відповідь не відкотить «дочитав до».

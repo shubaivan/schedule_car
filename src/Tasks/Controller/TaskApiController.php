@@ -353,10 +353,12 @@ class TaskApiController extends TasksController
     }
 
     #[Route('/{id}', name: 'api_tasks_view', methods: ['GET'], requirements: ['id' => '\d+'])]
-    public function view(Task $task): JsonResponse
+    public function view(Task $task, Request $request): JsonResponse
     {
         $me = $this->guard($task);
-        $readUpTo = $this->service->markRead($task, $me);
+        // seen=0 — екран відкритий, але людини за ним немає (автооновлення, фонове опитування):
+        // нічого не позначаємо прочитаним, лише кажемо, докуди прочитано. Без параметра — як раніше.
+        $readUpTo = self::seen($request) ? $this->service->markRead($task, $me) : $this->service->readMark($task, $me);
 
         return $this->json($this->presenter->detail($task, $me, $this->messages->forTask($task), $readUpTo));
     }
@@ -444,6 +446,12 @@ class TaskApiController extends TasksController
         ]));
     }
 
+    /** Людина справді біля екрана (фронт шле seen=0, коли ні). Без параметра — так, як для старих клієнтів. */
+    private static function seen(Request $request): bool
+    {
+        return $request->query->get('seen') !== '0';
+    }
+
     /** Нові повідомлення після after — чат опитує раз на кілька секунд. */
     #[Route('/{id}/messages', name: 'api_tasks_messages', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function messages(Task $task, Request $request): JsonResponse
@@ -467,7 +475,7 @@ class TaskApiController extends TasksController
             }
         }
 
-        if ($messages !== []) {
+        if ($messages !== [] && self::seen($request)) {
             // Прочитане — лише те, що віддаємо, а не те, що могло зʼявитись після вибірки.
             $this->service->markRead($task, $me, max(array_map(static fn (TaskMessage $m) => (int) $m->getId(), $messages)));
         }

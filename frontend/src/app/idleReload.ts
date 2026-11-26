@@ -1,4 +1,5 @@
 import { onBeforeUnmount } from 'vue'
+import { markIdleReload } from './attention'
 
 /**
  * Автооновлення сторінки, коли нею не користуються (прохання Олександра 25.11): «План» у
@@ -134,6 +135,8 @@ async function check(): Promise<void> {
         if (!(await serverReady())) return
         // Поки чекали відповідь, людина повернулась або почала щось робити — не чіпаємо.
         if (Date.now() - lastActivity < IDLE_RELOAD_MS || idleReloadBlocker() !== null || hidden()) return
+        // Нова сторінка не вважатиме людину присутньою — нічого не прочитає, поки та не повернеться.
+        markIdleReload()
         window.location.reload()
     } finally {
         checking = false

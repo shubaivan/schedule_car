@@ -104,6 +104,8 @@ export interface TaskItem {
 }
 
 export interface TaskDetail extends TaskItem {
+    /** Лише на фронті: відкрито без людини біля екрана — до цього id ще не прочитано (TaskChat дочитає). */
+    unconfirmedUpTo?: number
     description: string | null
     counterparty?: { id: number; name: string; archived: boolean } | null
     departments: { id: number; name: string }[]
@@ -314,7 +316,8 @@ export const tasksApi = {
         if (label) params.set('label', String(label))
         return call<BoardPage>('/api/tasks/board/column?' + params.toString())
     },
-    get: (id: number) => call<TaskDetail>(`/api/tasks/${id}`),
+    /** seen=false — людини біля екрана немає: сервер нічого не позначає прочитаним. */
+    get: (id: number, seen = true) => call<TaskDetail>(`/api/tasks/${id}` + (seen ? '' : '?seen=0')),
     /** У кошик (30 днів — відновлення). */
     remove: (id: number) => call<TrashedTask>(`/api/tasks/${id}`, { method: 'DELETE' }),
     restore: (id: number) => call<TaskDetail>(`/api/tasks/${id}/restore`, { method: 'POST' }),
@@ -322,8 +325,9 @@ export const tasksApi = {
     create: (payload: TaskPayload) => call<TaskDetail>('/api/tasks', { method: 'POST', body: json(payload) }),
     update: (id: number, payload: TaskPayload) => call<TaskDetail>(`/api/tasks/${id}`, { method: 'PATCH', body: json(payload) }),
     status: (id: number, to: string, comment?: string) => call<TaskDetail>(`/api/tasks/${id}/status`, { method: 'POST', body: json({ to, comment }) }),
-    poll: (id: number, after: number, pending: number[], changedSince?: string | null) => {
+    poll: (id: number, after: number, pending: number[], changedSince?: string | null, seen = true) => {
         const params = new URLSearchParams({ after: String(after) })
+        if (!seen) params.set('seen', '0')
         pending.forEach((p) => params.append('pending[]', String(p)))
         if (changedSince) params.set('changedSince', changedSince)
         return call<PollResult>(`/api/tasks/${id}/messages?` + params)
@@ -340,7 +344,8 @@ export const tasksApi = {
     pinMessage: (id: number, messageId: number, on: boolean) => call<Message>(`/api/tasks/${id}/messages/${messageId}/pin`, { method: 'POST', body: json({ on }) }),
     starMessage: (id: number, messageId: number, on: boolean) => call<Message>(`/api/tasks/${id}/messages/${messageId}/star`, { method: 'POST', body: json({ on }) }),
     favorite: (id: number, on: boolean) => call<{ favorite: boolean }>(`/api/tasks/${id}/favorite`, { method: 'POST', body: json({ on }) }),
-    markRead: (id: number) => call<ChronicleCounts>(`/api/tasks/${id}/read`, { method: 'POST' }),
+    /** upTo — лише до цього повідомлення (те, що людина бачила); без нього — усе. */
+    markRead: (id: number, upTo?: number) => call<ChronicleCounts>(`/api/tasks/${id}/read`, { method: 'POST', ...(upTo ? { body: json({ upTo }) } : {}) }),
     // Хроніка й пошук — v2 (/api/plan/chronicle, /api/plan/search) у modules/plan/api.ts.
     deleteMessage: (id: number, messageId: number) => call<Message>(`/api/tasks/${id}/messages/${messageId}`, { method: 'DELETE' }),
 

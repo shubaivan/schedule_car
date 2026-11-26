@@ -278,6 +278,46 @@ class OverviewApiTest extends WebTestCase
         self::assertSame(0, $data['kpi']['replies']);
     }
 
+    /**
+     * Іван 26.11: задача відкрита на моніторі, за яким нікого немає (автооновлення, фонове
+     * опитування — seen=0), — відмітка лишається в «Чекають моєї відповіді». Повернувся — фронт
+     * шле «прочитано» лише до показаного (upTo), не далі за останнє повідомлення задачі.
+     */
+    public function testUnattendedScreenDoesNotClearAwaitingReply(): void
+    {
+        $director = $this->user(WorkRole::Director, SupplyRole::Director);
+        $manager = $this->user(WorkRole::Manager, SupplyRole::Manager);
+        $task = $this->task('Креслення КМД', $manager, [], members: [$director]);
+        $service = self::getContainer()->get(TaskService::class);
+        $first = $service->post($task, $manager, 'Глянь креслення.', [], [(int) $director->getId()]);
+
+        $this->client->loginUser($director);
+        $view = $this->get('/api/tasks/' . $task->getId() . '?seen=0');
+        self::assertSame(0, (int) $view['readUpTo']);
+        $this->get('/api/tasks/' . $task->getId() . '/messages?after=0&seen=0');
+        self::assertSame([$first->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // Поки нікого немає — друга відмітка; людина повернулась і бачила лише першу.
+        $task = $this->em->find(Task::class, $task->getId()) ?? self::fail('task');
+        $manager = $this->em->find(TelegramUser::class, $manager->getId()) ?? self::fail('manager');
+        $second = $service->post($task, $manager, 'І ще: термін?', [], [(int) $director->getId()]);
+        $this->client->request('POST', '/api/tasks/' . $task->getId() . '/read', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['upTo' => $first->getId()], JSON_THROW_ON_ERROR));
+        self::assertResponseIsSuccessful();
+        self::assertSame([$second->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // upTo за межею задачі не прочитує майбутнє: нова відмітка після нього — знову в списку.
+        $this->client->request('POST', '/api/tasks/' . $task->getId() . '/read', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode(['upTo' => $second->getId() + 1000], JSON_THROW_ON_ERROR));
+        self::assertSame(0, $this->get('/api/plan/overview')['replies']['total']);
+        $task = $this->em->find(Task::class, $task->getId()) ?? self::fail('task');
+        $manager = $this->em->find(TelegramUser::class, $manager->getId()) ?? self::fail('manager');
+        $third = $service->post($task, $manager, 'Ще одне.', [], [(int) $director->getId()]);
+        self::assertSame([$third->getId()], array_column($this->get('/api/plan/overview')['replies']['items'], 'messageId'));
+
+        // Без seen (людина тут, старий клієнт) — як і раніше прочитує.
+        $this->get('/api/tasks/' . $task->getId() . '/messages?after=' . $second->getId());
+        self::assertSame(0, $this->get('/api/plan/overview')['replies']['total']);
+    }
+
     public function testTaskStatusesHaveNoDirectorDecision(): void
     {
         $director = $this->user(WorkRole::Director, SupplyRole::Director);

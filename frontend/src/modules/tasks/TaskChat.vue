@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useIdleReloadHold } from '../../app/idleReload'
+import { onUserBack, userPresent } from '../../app/attention'
+import { refreshChronicleCounts } from './chronicle'
 import PersonName from '../../plan/PersonName.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -193,8 +195,16 @@ async function poll(since?: number) {
     const task = props.task
     const waiting = task.files.filter((f) => f.preview === 'pending').map((f) => f.id)
     try {
-        const r = await feedApi.value.poll(since ?? lastId.value, waiting, changedSince)
+        // Людини біля екрана немає — нове показуємо, але прочитаним не позначаємо (див. confirmIfBack).
+        const seen = userPresent() && !props.hidden
+        const r = await feedApi.value.poll(since ?? lastId.value, waiting, changedSince, seen)
         if (task !== props.task) return
+        if (r.messages.length) {
+            const top = Math.max(...r.messages.map((m) => m.id))
+            // Без людини — чекає на неї; з людиною сервер уже прочитав до top.
+            if (!seen) unconfirmed = Math.max(unconfirmed, top)
+            else if (top >= unconfirmed) unconfirmed = 0
+        }
         changedSince = r.now
         const stick = nearBottom()
         const before = task.messages.length
@@ -407,6 +417,8 @@ async function send() {
         // Інакше чуже повідомлення, що прийшло між опитуванням і нашим, загубилося б: lastId уже наш.
         if (posted.length === 1 && posted[0].id > before + 1) void poll(before)
         feedApi.value.onSaved?.()
+        // Своє повідомлення сервер позначає прочитаним разом з усією задачею.
+        unconfirmed = 0
         text.value = ''
         mentions.value = []
         replyTo.value = null
@@ -494,7 +506,42 @@ function onKey(e: KeyboardEvent) {
     }
 }
 
+// --- «прочитано» лише при людині біля екрана (app/attention.ts) ---
+/** До якого повідомлення показано без людини; 0 — усе показане вже прочитано. */
+let unconfirmed = 0
+let confirming = false
+async function confirmIfBack() {
+    const api = feedApi.value
+    if (!unconfirmed || confirming || props.hidden || !api.confirmRead || !userPresent()) return
+    const upTo = unconfirmed
+    confirming = true
+    try {
+        await api.confirmRead(upTo)
+        if (unconfirmed === upTo) unconfirmed = 0
+        // Бейджі «Хроніки» й «Чекають моєї відповіді» — одразу, а не за хвилину.
+        refreshChronicleCounts()
+    } catch {
+        /* наступна дія людини спробує ще */
+    } finally {
+        confirming = false
+    }
+}
+const offBack = onUserBack(() => void confirmIfBack())
+onBeforeUnmount(offBack)
+watch(
+    () => props.hidden,
+    (h) => !h && void confirmIfBack(),
+)
+// Задачу перечитали (зміна статусу деінде) без людини — те, що прийшло з нею, теж чекає на людину.
+watch(
+    () => props.task,
+    (t, before) => {
+        if (before && t.id === before.id && t.unconfirmedUpTo) unconfirmed = Math.max(unconfirmed, t.unconfirmedUpTo)
+    },
+)
+
 function opened() {
+    unconfirmed = props.task.unconfirmedUpTo ?? 0
     unreadFrom.value = props.task.readUpTo ?? null
     changedSince = props.task.now ?? null
     replyTo.value = null

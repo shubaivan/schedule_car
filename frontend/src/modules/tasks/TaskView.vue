@@ -11,6 +11,7 @@ import { tasksApi, type TaskDetail, type TasksMeta } from './api'
 import { dueLabel } from './format'
 import { TASK_SAVED } from './shell/nav'
 import { refreshChronicleCounts } from './chronicle'
+import { userPresent } from '../../app/attention'
 import { extClass } from './files'
 import { useTasks } from './store'
 import { useSession } from '../../app/store'
@@ -53,13 +54,22 @@ const closeFile = () => closeLayer(router, route, 'f')
 const showFile = (id: number) => router.replace({ query: { ...route.query, f: String(id) } })
 const edit = () => task.value && router.push({ name: 'task-edit', params: { id: String(task.value.id) } })
 
+/** Останнє показане, але ще не прочитане повідомлення (0 — усе прочитано). */
+function unreadTail(t: TaskDetail): number {
+    const last = t.messages.length ? Math.max(...t.messages.map((m) => m.id)) : 0
+    return last > (t.readUpTo ?? 0) ? last : 0
+}
+
 async function load() {
     try {
         meta.value = await store.load()
         // Гортаючи ↑/↓, відповіді можуть прийти не по черзі — показуємо лише останню.
         const want = props.id
-        const loaded = await tasksApi.get(Number(want))
+        // Без людини біля екрана (відкрито автооновленням) — не прочитуємо; чат дочитає, коли вона повернеться.
+        const seen = userPresent()
+        const loaded = await tasksApi.get(Number(want), seen)
         if (want !== props.id) return
+        if (!seen) loaded.unconfirmedUpTo = unreadTail(loaded)
         task.value = loaded
         error.value = ''
         notFound.value = false
@@ -78,7 +88,10 @@ async function load() {
 async function reload() {
     if (!task.value) return
     try {
-        const fresh = await tasksApi.get(task.value.id)
+        const seen = userPresent()
+        const fresh = await tasksApi.get(task.value.id, seen)
+        // Перечитали без людини — нове з цього запиту теж чекає, поки вона повернеться (TaskChat).
+        if (!seen) fresh.unconfirmedUpTo = unreadTail(fresh)
         fresh.readUpTo = task.value.readUpTo
         task.value = fresh
     } catch {

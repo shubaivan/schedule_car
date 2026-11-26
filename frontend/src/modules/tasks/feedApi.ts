@@ -14,6 +14,8 @@ export interface FeedSubject {
     files: Attachment[]
     reads: ReadMark[]
     readUpTo: number | null
+    /** Задачу відкрито без людини біля екрана: до цього id показане, але ще не прочитане. */
+    unconfirmedUpTo?: number
     now?: string
     /** attach: false — коментувати можна, а файли ні (директор у заявці). */
     can: { comment: boolean; attach?: boolean }
@@ -27,7 +29,10 @@ export interface FeedPoll extends PollResult {
 
 /** Як читати й писати стрічку. Методу немає — немає й кнопки. */
 export interface FeedApi {
-    poll(after: number, pending: number[], changedSince: string | null): Promise<FeedPoll>
+    /** seen=false — людини біля екрана немає (app/attention.ts): стрічка не позначає прочитаним. */
+    poll(after: number, pending: number[], changedSince: string | null, seen?: boolean): Promise<FeedPoll>
+    /** Людина повернулась до екрана — позначити прочитаним до upTo (лише задачі). */
+    confirmRead?(upTo: number): Promise<unknown>
     /** Нове повідомлення (й файли). Повертає те, що з'явилось у стрічці. */
     post(text: string, files: File[], mentions: number[], replyTo?: number | null): Promise<Message[]>
     edit?(messageId: number, text: string): Promise<Message>
@@ -51,7 +56,8 @@ export interface FeedApi {
 
 export function taskFeed(id: number): FeedApi {
     return {
-        poll: (after, pending, changedSince) => tasksApi.poll(id, after, pending, changedSince),
+        poll: (after, pending, changedSince, seen) => tasksApi.poll(id, after, pending, changedSince, seen),
+        confirmRead: (upTo) => tasksApi.markRead(id, upTo),
         post: async (text, files, mentions, replyTo) => [await tasksApi.post(id, text, files, mentions, replyTo)],
         edit: (messageId, text) => tasksApi.editMessage(id, messageId, text),
         pin: (messageId, on) => tasksApi.pinMessage(id, messageId, on),
