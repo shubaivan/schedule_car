@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIdleReloadHold } from '../../app/idleReload'
 import PersonName from '../../plan/PersonName.vue'
 import { autogrow } from '../../plan/autogrow'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
@@ -34,6 +35,7 @@ const meta = ref<TasksMeta | null>(null)
 const busy = ref(false)
 const error = ref('')
 const files = ref<File[]>([])
+useIdleReloadHold(() => files.value.length > 0)
 const more = ref(!!props.task)
 const picking = ref(false)
 const titleBox = ref<HTMLTextAreaElement | null>(null)

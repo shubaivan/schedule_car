@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIdleReloadHold } from '../../app/idleReload'
 import PersonName from '../../plan/PersonName.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -33,6 +34,8 @@ const chat = ref<HTMLElement | null>(null)
 const error = ref('')
 const text = ref('')
 const pending = ref<{ file: File; url: string | null }[]>([])
+// Прикріплені, але не відправлені файли — автооновлення сторінки їх не скине.
+useIdleReloadHold(() => pending.value.length > 0)
 const mentions = ref<number[]>([])
 const sending = ref(false)
 const dragging = ref(false)

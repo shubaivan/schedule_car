@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIdleReloadHold } from '../../app/idleReload'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../tasks/Avatar.vue'
@@ -147,6 +148,8 @@ const mentioned = ref<Map<string, number>>(new Map())
 // ---- файли до відправки
 type Pending = { key: number; file: File; preview: string | null; busy: boolean }
 const pending = ref<Pending[]>([])
+// Прикріплені, але не відправлені файли — автооновлення сторінки їх не скине.
+useIdleReloadHold(() => pending.value.length > 0)
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
 let pendingKey = 0
@@ -831,6 +834,7 @@ function onVisible() {
                         <textarea
                             ref="box"
                             v-model="text"
+                            :data-idle-safe="editing ? undefined : ''"
                             rows="1"
                             maxlength="4000"
                             placeholder="Повідомлення… @ — згадати"

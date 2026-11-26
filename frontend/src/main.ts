@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import { router } from './app/router'
 import { installStaleChunkRecovery } from './app/staleChunks'
+import { installIdleReload } from './app/idleReload'
 import './shared/styles.css'
 import { applyTheme } from './modules/tasks/shell/theme'
 
@@ -13,3 +14,6 @@ applyTheme()
 installStaleChunkRecovery(router)
 
 createApp(App).use(createPinia()).use(router).mount('#app')
+
+// Сторінка відкрита весь день: 10 хв без дій — тихе перезавантаження, якщо нічого не втратимо (див. idleReload.ts).
+installIdleReload()

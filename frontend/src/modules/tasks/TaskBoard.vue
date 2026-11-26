@@ -262,9 +262,18 @@ function onKey(e: KeyboardEvent) {
     e.preventDefault()
 }
 
+/** Що ми самі щойно записали в ?q= — не повертаємо це в поле (людина могла вже надрукувати далі). */
+let pushedQ: string | null = null
 watch(q, () => {
     window.clearTimeout(debounce)
-    debounce = window.setTimeout(load, 300)
+    debounce = window.setTimeout(() => {
+        // Фільтр живе в адресі (?q=): переживає автооновлення сторінки й «Назад».
+        if (route.name === 'tasks-board' && (route.query.q ?? '') !== q.value) {
+            pushedQ = q.value
+            router.replace({ name: 'tasks-board', params: route.params, query: keepQuery({ q: q.value || undefined }) })
+        }
+        void load()
+    }, 300)
 })
 watch(label, load)
 watch(
@@ -289,7 +298,9 @@ watch(
 watch(
     () => route.query.q,
     (value) => {
-        if (typeof value === 'string' && value !== q.value) q.value = value
+        const own = pushedQ !== null && (value ?? '') === pushedQ
+        pushedQ = null
+        if (!own && typeof value === 'string' && value !== q.value) q.value = value
     },
 )
 

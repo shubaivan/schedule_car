@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useIdleReloadHold } from '../../app/idleReload'
 import DateChips from '../../plan/DateChips.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -29,6 +30,7 @@ const suppliers = ref<ApiSupplier[]>([])
 const error = ref('')
 const saving = ref(false)
 const files = ref<File[]>([])
+useIdleReloadHold(() => files.value.length > 0)
 const newSite = ref(false)
 const newSiteName = ref('')
 const newClient = ref('')
