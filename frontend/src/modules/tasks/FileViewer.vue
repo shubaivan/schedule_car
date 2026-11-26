@@ -74,6 +74,9 @@ const baseRatio = computed(() => (file.value?.width && file.value.height ? file.
 function pageLoaded(n: number, e: Event) {
     const img = e.target as HTMLImageElement
     if (img.naturalWidth && img.naturalHeight) ratios[`${file.value.id}:${n}`] = img.naturalWidth / img.naturalHeight
+    pageReady[pageKey(n)] = true
+    // Просили велику, а сервер поки віддав звичайну (велика малюється у фоні) — спробуємо ще.
+    if (isHdSrc(img.src) && img.naturalWidth && Math.max(img.naturalWidth, img.naturalHeight) < HD_MIN_PX) retryHd(n)
 }
 function pageStyle(n: number) {
     return { '--r': String(ratios[`${file.value.id}:${n}`] ?? baseRatio.value), '--rot': `${rotation.value}deg` }
@@ -204,9 +207,68 @@ watch([() => (file.value ? hd[file.value.id] : false), () => [...inView]], ([on]
     if (!on) return
     for (const n of inView) if (!hdPages[pageKey(n)]) hdPages[pageKey(n)] = 'on'
 })
-const pageSrc = (n: number) => (file.value.urls.page ?? '') + n + (hdPages[pageKey(n)] === 'on' ? '?hd=1' : '')
+/**
+ * Сторінки великих PDF малює фоновий воркер; поки сторінки ще немає, сервер відповідає 503
+ * («ще готується») — пробуємо знову за кілька секунд (r= — щоб браузер не взяв відповідь із кешу).
+ * Велика (hd) ще не готова — сервер віддає звичайну; пробуємо кілька разів, далі лишаємо звичайну.
+ */
+const PAGE_RETRY_MS = 3000
+const PAGE_RETRIES = 40
+const HD_RETRY_MS = 5000
+const HD_RETRIES = 24
+const HD_MIN_PX = 2000
+const pageTries = reactive<Record<string, number>>({})
+const pageReady = reactive<Record<string, boolean>>({})
+/** Сервер сказав «ще готується» — одразу показуємо підпис, а не биту картинку. */
+const pageWaiting = reactive<Record<string, boolean>>({})
+const hdTries = reactive<Record<string, number>>({})
+const retryTimers = new Set<number>()
+const isHdSrc = (src: string) => /[?&]hd=1(&|$)/.test(src)
+function later(ms: number, run: () => void) {
+    const t = window.setTimeout(() => {
+        retryTimers.delete(t)
+        run()
+    }, ms)
+    retryTimers.add(t)
+}
+onBeforeUnmount(() => retryTimers.forEach((t) => window.clearTimeout(t)))
+function retryHd(n: number) {
+    const key = pageKey(n)
+    const tries = hdTries[key] ?? 0
+    if (tries >= HD_RETRIES) {
+        hdPages[key] = 'failed'
+        return
+    }
+    later(HD_RETRY_MS, () => {
+        if (hdPages[key] === 'on') hdTries[key] = tries + 1
+    })
+}
+const pageSrc = (n: number) => {
+    const key = pageKey(n)
+    const hdOn = hdPages[key] === 'on'
+    const params = new URLSearchParams()
+    if (hdOn) params.set('hd', '1')
+    const tries = hdOn ? hdTries[key] : pageTries[key]
+    if (tries) params.set('r', String(tries))
+    const q = params.toString()
+    return (file.value.urls.page ?? '') + n + (q ? '?' + q : '')
+}
+const pageRendering = (n: number) => pageWaiting[pageKey(n)] === true && !pageReady[pageKey(n)]
 function pageError(n: number, e: Event) {
-    if ((e.target as HTMLImageElement).src.endsWith('?hd=1')) hdPages[pageKey(n)] = 'failed'
+    const key = pageKey(n)
+    if (isHdSrc((e.target as HTMLImageElement).src)) {
+        // Навіть звичайної сторінки ще немає — підпис «готуємо», а не бита картинка.
+        pageWaiting[key] = true
+        retryHd(n)
+        return
+    }
+    const tries = pageTries[key] ?? 0
+    if (tries >= PAGE_RETRIES) {
+        pageWaiting[key] = false
+        return
+    }
+    pageWaiting[key] = true
+    later(PAGE_RETRY_MS, () => (pageTries[key] = tries + 1))
 }
 function imageLoaded(e: Event) {
     const img = e.target as HTMLImageElement
@@ -536,7 +598,13 @@ onBeforeUnmount(() => {
                     @touchcancel="pinchEnd"
                 >
                     <template v-for="n in pages" :key="n">
-                        <div class="pagebox" :class="{ sideways }" :style="pageStyle(n)" :data-page="n">
+                        <div
+                            class="pagebox"
+                            :class="{ sideways, rendering: pageRendering(n) }"
+                            :style="pageStyle(n)"
+                            :data-page="n"
+                            :data-rendering="pageRendering(n) ? 'Готуємо сторінку…' : null"
+                        >
                             <img
                                 class="page"
                                 :src="pageSrc(n)"
@@ -718,6 +786,26 @@ onBeforeUnmount(() => {
     display: block;
     width: 100%;
     transform: rotate(var(--rot, 0deg));
+}
+/* Коробка сторінки має висоту ще до завантаження: інакше всі «лінивi» сторінки видно одразу
+   і браузер просить усі 90 сторінок альбому разом. */
+.t-viewer-stage .scroller .pagebox:not(.sideways) {
+    aspect-ratio: var(--r);
+}
+.t-viewer-stage .scroller .pagebox.rendering {
+    background: rgb(255 255 255 / 6%);
+}
+.t-viewer-stage .scroller .pagebox.rendering img.page {
+    visibility: hidden;
+}
+.t-viewer-stage .scroller .pagebox.rendering::after {
+    content: attr(data-rendering);
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: rgb(255 255 255 / 70%);
+    font-size: 14px;
 }
 .t-viewer-stage .scroller .pagebox.sideways {
     aspect-ratio: 1 / var(--r);

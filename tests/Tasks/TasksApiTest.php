@@ -11,6 +11,8 @@ use App\Tasks\Entity\TaskAttachment;
 use App\Tasks\Enum\TaskStatus;
 use App\Tasks\Enum\WorkRole;
 use App\Tasks\Exception\TaskException;
+use App\Tasks\Message\RenderPdfPages;
+use App\Tasks\Message\RenderPdfPagesHandler;
 use App\Tasks\Service\AttachmentStorage;
 use App\Tasks\Service\PreviewGenerator;
 use App\Tasks\Service\TaskService;
@@ -268,7 +270,8 @@ class TasksApiTest extends WebTestCase
             self::assertResponseIsSuccessful();
             $normal = getimagesizefromstring((string) $this->client->getInternalResponse()->getContent());
 
-            // Збільшення в переглядачі: сторінка у високій якості — окремий, більший файл.
+            // Збільшення в переглядачі: сторінка у високій якості — окремий, більший файл (малює фон).
+            self::getContainer()->get(RenderPdfPagesHandler::class)(new RenderPdfPages((int) $pdf['id'], 1));
             $this->client->request('GET', $pdf['urls']['page'] . '1?hd=1');
             self::assertResponseIsSuccessful();
             self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));

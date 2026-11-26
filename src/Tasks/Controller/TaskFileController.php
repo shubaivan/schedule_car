@@ -44,13 +44,31 @@ class TaskFileController extends TasksController
     #[Route('/page/{page}', name: 'api_tasks_file_page', methods: ['GET'], requirements: ['page' => '\d+'])]
     public function page(TaskAttachment $attachment, int $page, Request $request): Response
     {
-        $path = $this->previews->page($this->allowed($attachment), $page, $request->query->getBoolean('hd'));
+        $hd = $request->query->getBoolean('hd');
+        $path = $this->previews->page($this->allowed($attachment), $page, $hd);
 
         if ($path === null) {
             throw $this->createNotFoundException();
         }
 
-        return $this->image($attachment, $path);
+        // Ще малюється у фоні — не тримаємо процес сайту: переглядач спробує за кілька секунд.
+        if ($path === false) {
+            $response = new Response('', Response::HTTP_SERVICE_UNAVAILABLE, ['Retry-After' => '3', 'X-Plan-Rendering' => '1']);
+            $response->headers->set('Cache-Control', 'no-store');
+
+            return $response;
+        }
+
+        $response = $this->image($attachment, $path);
+
+        // Просили велику, а віддаємо звичайну (велика ще готується) — не кешувати під адресою великої.
+        if ($hd && $path !== $this->storage->page($attachment, $page, true)) {
+            $response->headers->set('Cache-Control', 'no-store');
+            $response->headers->set('X-Plan-Rendering', '1');
+            $response->setEtag(null);
+        }
+
+        return $response;
     }
 
     /** PDF для друку: сам PDF або офісний документ, уже перетворений на PDF для превʼю. */

@@ -3,8 +3,10 @@
 namespace App\Tasks\Service;
 
 use App\Tasks\Entity\TaskAttachment;
+use App\Tasks\Message\RenderPdfPages;
 use GdImage;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Throwable;
@@ -14,7 +16,10 @@ use Throwable;
  *
  * - Картинка: мініатюра 640px і копія до 1920px для лайтбокса (GD, з EXIF-поворотом).
  * - PDF: кількість сторінок (pdfinfo) і перша сторінка мініатюрою (pdftoppm);
- *   інші сторінки малюються на вимогу, коли людина гортає перегляд.
+ *   решту сторінок домальовує фоновий воркер (RenderPdfPages) одразу після завантаження
+ *   або при першому перегляді. Запит сайту малює сам лише коли є вільне «місце»
+ *   (не більше WEB_SLOTS одночасно) і коротко (WEB_TIMEOUT); інакше — «ще готується»,
+ *   переглядач спробує за мить. Великий альбом не займає всі процеси php-fpm (26.11).
  * - Офісні (docx/xlsx/…): LibreOffice headless → PDF → далі як PDF. Це важко,
  *   тож лише по одному за раз (flock) і з таймаутом: сервер важливіший за превʼю.
  */
@@ -25,10 +30,20 @@ class PreviewGenerator
     private const int PAGE = 1600;
     /** Сторінка «для читання дрібного» (креслення A1–A0): лише на вимогу при збільшенні. */
     private const int PAGE_HD = 4096;
+    /** Скільки сторінок водночас можуть малювати запити сайту (php-fpm plan: 4 процеси). */
+    private const int WEB_SLOTS = 2;
+    private const int WEB_TIMEOUT = 15;
+    private const int BACKGROUND_TIMEOUT = 60;
+    /** Фонова порція: стільки секунд малюємо, далі — нове повідомлення в чергу (події «Плану» не чекають). */
+    private const int BATCH_SECONDS = 20;
+    private const int MAX_PAGES = 500;
+    /** Повторно ставити файл у чергу не частіше (поки попередня порція ще в роботі). */
+    private const int QUEUED_TTL = 300;
 
     public function __construct(
         private AttachmentStorage $storage,
         private LoggerInterface $logger,
+        private MessageBusInterface $bus,
     ) {
     }
 
@@ -63,10 +78,12 @@ class PreviewGenerator
     }
 
     /**
-     * Сторінка PDF у JPEG; малюємо один раз і кешуємо. $hd — велика (PAGE_HD), її переглядач
-     * просить лише при збільшенні, щоб на кресленнях читався дрібний шрифт (Олександр 23.11).
+     * Сторінка PDF у JPEG для запиту сайту; малюємо один раз і кешуємо. $hd — велика (PAGE_HD),
+     * її переглядач просить лише при збільшенні, щоб на кресленнях читався дрібний шрифт.
+     *
+     * @return string|false|null шлях до JPEG; false — ще готується (спробувати за мить); null — такої сторінки немає
      */
-    public function page(TaskAttachment $attachment, int $page, bool $hd = false): ?string
+    public function page(TaskAttachment $attachment, int $page, bool $hd = false): string|false|null
     {
         if (! $attachment->isPaged() || $page < 1 || $page > (int) $attachment->getPages()) {
             return null;
@@ -74,16 +91,171 @@ class PreviewGenerator
 
         $target = $this->storage->page($attachment, $page, $hd);
 
-        if (! is_file($target)) {
-            $this->renderPdfPage($this->storage->pdf($attachment), $page, $hd ? self::PAGE_HD : self::PAGE, $target);
-        }
-
         if (is_file($target)) {
             return $target;
         }
 
-        // Велику не вдалось намалювати (таймаут, збій) — віддаємо звичайну, переглядач її покаже.
-        return $hd ? $this->page($attachment, $page) : null;
+        $normal = $this->storage->page($attachment, $page);
+
+        // Велика — лише у фоні (довга й важка); поки її немає — звичайна, якщо вже є.
+        if ($hd) {
+            if (! $this->failed($target)) {
+                $this->queue($attachment, $page);
+            }
+
+            return is_file($normal) ? $normal : $this->page($attachment, $page);
+        }
+
+        // Ця сторінка не малюється взагалі (битий PDF) — не мучимо ні сайт, ні фон.
+        if ($this->failed($target)) {
+            return null;
+        }
+
+        $this->queue($attachment);
+
+        // Запит малює сам лише з вільним місцем і коротко; сторінку, що вже не вклалась у час
+        // сайту, лишаємо фону (позначка .slow), щоб повтори переглядача не палили процеси.
+        $slow = $target . '.slow';
+
+        if (is_file($slow) && time() - (int) filemtime($slow) < self::QUEUED_TTL) {
+            return false;
+        }
+
+        $slot = $this->webSlot();
+
+        if ($slot !== null) {
+            try {
+                if (! is_file($target)) {
+                    $broken = $this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE, $target, self::WEB_TIMEOUT);
+
+                    if (! is_file($target) && ! $broken) {
+                        @touch($slow);
+                    }
+                }
+            } finally {
+                @flock($slot, LOCK_UN);
+                fclose($slot);
+            }
+        }
+
+        return is_file($target) ? $target : false;
+    }
+
+    /**
+     * Фон: звичайні сторінки від $from, порціями по BATCH_SECONDS; що не встигли — наступним
+     * повідомленням із того місця (а не з початку). Сторінка, що не вдалась і у фоні, отримує
+     * позначку .failed і більше не пробується — ланцюжок не крутиться на ній по колу.
+     */
+    public function renderPagesInBackground(TaskAttachment $attachment, int $from = 1): void
+    {
+        $pdf = $this->storage->pdf($attachment);
+        $pages = min((int) $attachment->getPages(), self::MAX_PAGES);
+        $started = microtime(true);
+
+        for ($n = max(1, $from); $n <= $pages; ++$n) {
+            $target = $this->storage->page($attachment, $n);
+
+            if (is_file($target) || $this->failed($target)) {
+                continue;
+            }
+
+            if (microtime(true) - $started > self::BATCH_SECONDS) {
+                $this->bus->dispatch(new RenderPdfPages((int) $attachment->getId(), null, $n));
+                $this->markQueued($attachment, null);
+
+                return;
+            }
+
+            // .failed — лише коли PDF справді не малюється; таймаут чи зупинка воркера — ні.
+            if ($this->renderPdfPage($pdf, $n, self::PAGE, $target, self::BACKGROUND_TIMEOUT, background: true)) {
+                @touch($target . '.failed');
+            }
+        }
+
+        @unlink($this->queuedMarker($attachment, null));
+    }
+
+    public function renderHdInBackground(TaskAttachment $attachment, int $page): void
+    {
+        if ($page >= 1 && $page <= (int) $attachment->getPages()) {
+            $target = $this->storage->page($attachment, $page, true);
+
+            if (! is_file($target) && ! $this->failed($target)) {
+                if ($this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE_HD, $target, self::BACKGROUND_TIMEOUT, background: true)) {
+                    @touch($target . '.failed');
+                }
+            }
+        }
+
+        @unlink($this->queuedMarker($attachment, $page));
+    }
+
+    /** Сторінка не вдалась у фоні: добу не пробуємо знову (потім — ще раз, раптом був збій сервера). */
+    private function failed(string $target): bool
+    {
+        $marker = $target . '.failed';
+
+        return is_file($marker) && time() - (int) filemtime($marker) < 86400;
+    }
+
+    /** Поставити файл (або одну велику сторінку) у фонову чергу, якщо його там ще немає. */
+    public function queue(TaskAttachment $attachment, ?int $hdPage = null): void
+    {
+        $marker = $this->queuedMarker($attachment, $hdPage);
+
+        if (is_file($marker) && time() - (int) filemtime($marker) < self::QUEUED_TTL) {
+            return;
+        }
+
+        try {
+            $this->bus->dispatch(new RenderPdfPages((int) $attachment->getId(), $hdPage));
+            $this->markQueued($attachment, $hdPage);
+        } catch (Throwable $e) {
+            $this->logger->warning('Page render not queued', ['attachment' => $attachment->getId(), 'error' => $e->getMessage()]);
+        }
+    }
+
+    private function queuedMarker(TaskAttachment $attachment, ?int $hdPage): string
+    {
+        return $this->storage->previewDir($attachment) . '/.queued' . ($hdPage !== null ? '-hd-' . $hdPage : '');
+    }
+
+    private function markQueued(TaskAttachment $attachment, ?int $hdPage): void
+    {
+        @touch($this->queuedMarker($attachment, $hdPage));
+    }
+
+    /**
+     * @return resource|null вільне місце для малювання в запиті сайту (тримати до кінця, потім flock UN);
+     *                       null — обидва зайняті
+     */
+    private function webSlot()
+    {
+        for ($i = 0; $i < self::WEB_SLOTS; ++$i) {
+            $path = $this->storage->root() . '/.page-slot-' . $i . '.lock';
+            $fresh = ! is_file($path);
+            $lock = @fopen($path, 'c');
+
+            if ($lock === false) {
+                // Файл замка не відкрився (права після ручного запуску від іншого користувача) — не
+                // ламаємо перегляд: малюємо як раніше, але пишемо в лог, щоб це полагодили.
+                $this->logger->warning('Page render slot not available', ['path' => $path]);
+
+                return @fopen('php://memory', 'r') ?: null;
+            }
+
+            if ($fresh) {
+                @chmod($path, 0o666);
+            }
+
+            if (flock($lock, LOCK_EX | LOCK_NB)) {
+                return $lock;
+            }
+
+            fclose($lock);
+        }
+
+        return null;
     }
 
     public static function available(): array
@@ -132,7 +304,7 @@ class PreviewGenerator
         }
 
         $thumb = $this->storage->thumb($attachment);
-        $this->renderPdfPage($pdf, 1, self::THUMB, $thumb);
+        $this->renderPdfPage($pdf, 1, self::THUMB, $thumb, 30);
 
         if (! is_file($thumb)) {
             $attachment->previewFailed();
@@ -142,6 +314,11 @@ class PreviewGenerator
 
         [$width, $height] = getimagesize($thumb) ?: [null, null];
         $attachment->previewReady($pages, $width, $height);
+
+        // Решту сторінок — одразу у фон: коли людина відкриє перегляд, вони вже будуть готові.
+        if ($attachment->getId() !== null) {
+            $this->queue($attachment);
+        }
 
         return true;
     }
@@ -202,22 +379,32 @@ class PreviewGenerator
         }
     }
 
-    private function renderPdfPage(string $pdf, int $page, int $size, string $target): void
+    /**
+     * @return bool true — сторінку не намалювати в принципі (pdftoppm сам відповів помилкою: битий PDF);
+     *              false — намальовано або перервано ззовні (таймаут, сигнал при зупинці воркера, OOM) — спробувати пізніше
+     */
+    private function renderPdfPage(string $pdf, int $page, int $size, string $target, int $timeout = self::BACKGROUND_TIMEOUT, bool $background = false): bool
     {
         // Малюємо в тимчасовий файл і переносимо лише вдалий результат: два одночасні запити
         // тієї самої сторінки не віддадуть недописаний JPEG, а збій чи таймаут не лишить у кеші
         // битого файлу (наступний запит спробує ще раз).
         $base = substr($target, 0, -4) . '.tmp-' . bin2hex(random_bytes(4));
         $tmp = $base . '.jpg';
-        $process = new Process([
+        $command = [
             'pdftoppm', '-f', (string) $page, '-l', (string) $page,
             '-scale-to', (string) $size, '-jpeg', '-jpegopt', 'quality=82',
             '-singlefile', $pdf, $base,
-        ]);
+        ];
+        // Фон поступається сайту процесором.
+        $process = new Process($background ? ['nice', '-n', '10', ...$command] : $command);
+
+        $broken = false;
 
         try {
-            $process->setTimeout(60)->run();
+            $process->setTimeout($timeout)->run();
             $ok = $process->isSuccessful() && is_file($tmp) && filesize($tmp) > 0 && getimagesize($tmp) !== false;
+            // Справжня помилка pdftoppm — код виходу > 0 без сигналу; nice передає код як є.
+            $broken = ! $ok && ! $process->hasBeenSignaled() && (int) $process->getExitCode() > 0;
         } catch (Throwable $e) {
             $this->logger->warning('pdftoppm failed', ['page' => $page, 'size' => $size, 'error' => $e->getMessage()]);
             $ok = false;
@@ -226,12 +413,14 @@ class PreviewGenerator
         if ($ok) {
             rename($tmp, $target);
 
-            return;
+            return false;
         }
 
         if (is_file($tmp)) {
             unlink($tmp);
         }
+
+        return $broken;
     }
 
     private function load(string $path, string $mime): ?GdImage

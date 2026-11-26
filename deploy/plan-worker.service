@@ -16,7 +16,8 @@ Environment=APP_ENV=prod
 ExecStart=/usr/bin/php8.5 bin/console messenger:consume plan async --memory-limit=128M --time-limit=3600 --limit=1000 --no-interaction
 Restart=always
 RestartSec=5
-MemoryMax=192M
+# 640M: воркер малює сторінки PDF (pdftoppm у тій самій cgroup; велика сторінка 4096 px — ~100 МБ).
+MemoryMax=640M
 NoNewPrivileges=true
 StandardOutput=journal
 StandardError=journal
