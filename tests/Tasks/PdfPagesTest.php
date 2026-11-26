@@ -42,6 +42,11 @@ class PdfPagesTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        if (! isset($this->em)) {
+            parent::tearDown();
+
+            return;
+        }
         $this->release();
         $conn = $this->em->getConnection();
         $ids = $conn->fetchFirstColumn('SELECT id FROM telegram_user WHERE telegram_id LIKE ?', [self::PREFIX . '%']);

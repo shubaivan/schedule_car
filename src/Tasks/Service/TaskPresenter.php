@@ -244,6 +244,9 @@ class TaskPresenter
     {
         $base = '/api/tasks/files/' . $a->getId();
         $ready = $a->getPreviewState() === TaskAttachment::PREVIEW_READY;
+        // Офісні превʼю можуть перегенеруватись (Excel «по ширині», 26.11) — адреса з версією,
+        // щоб браузер не показав стару сторінку з кешу (кешуються на 30 днів).
+        $rev = $a->getKind() === TaskAttachment::KIND_OFFICE ? substr(md5($a->getPages() . '|' . $a->getWidth() . '|' . $a->getHeight()), 0, 8) : null;
 
         return [
             'id' => $a->getId(),
@@ -261,9 +264,9 @@ class TaskPresenter
             'uploadedBy' => $a->getUploadedBy()?->shortName(),
             'createdAt' => $this->date($a->getCreatedAt()),
             'urls' => [
-                'thumb' => $ready ? $base . '/thumb' : null,
+                'thumb' => $ready ? $base . '/thumb' . ($rev !== null ? '?r=' . $rev : '') : null,
                 'view' => $ready && $a->getKind() === TaskAttachment::KIND_IMAGE ? $base . '/view' : null,
-                'page' => $a->isPaged() ? $base . '/page/' : null,
+                'page' => $a->isPaged() ? $base . ($rev !== null ? '/r' . $rev : '') . '/page/' : null,
                 // Друк: PDF (офісні — уже перетворені на PDF для превʼю).
                 'print' => $a->isPaged() && $a->getPages() ? $base . '/print' : null,
                 'inline' => $base . '/inline',

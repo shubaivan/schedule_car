@@ -75,8 +75,12 @@ function pageLoaded(n: number, e: Event) {
     const img = e.target as HTMLImageElement
     if (img.naturalWidth && img.naturalHeight) ratios[`${file.value.id}:${n}`] = img.naturalWidth / img.naturalHeight
     pageReady[pageKey(n)] = true
+    const px = Math.max(img.naturalWidth, img.naturalHeight)
+    if (!px) return
     // Просили велику, а сервер поки віддав звичайну (велика малюється у фоні) — спробуємо ще.
-    if (isHdSrc(img.src) && img.naturalWidth && Math.max(img.naturalWidth, img.naturalHeight) < HD_MIN_PX) retryHd(n)
+    // Порівнюємо зі звичайною сторінкою: обрізані таблиці Excel бувають і менші за 2000 px.
+    if (!isHdSrc(img.src)) normalPx[pageKey(n)] = px
+    else if (px < (normalPx[pageKey(n)] ? normalPx[pageKey(n)] * 1.5 : HD_MIN_PX)) retryHd(n)
 }
 function pageStyle(n: number) {
     return { '--r': String(ratios[`${file.value.id}:${n}`] ?? baseRatio.value), '--rot': `${rotation.value}deg` }
@@ -217,6 +221,8 @@ const PAGE_RETRIES = 40
 const HD_RETRY_MS = 5000
 const HD_RETRIES = 24
 const HD_MIN_PX = 2000
+/** Найбільша сторона звичайної сторінки — щоб відрізнити справжню велику від тимчасової заміни. */
+const normalPx: Record<string, number> = {}
 const pageTries = reactive<Record<string, number>>({})
 const pageReady = reactive<Record<string, boolean>>({})
 /** Сервер сказав «ще готується» — одразу показуємо підпис, а не биту картинку. */

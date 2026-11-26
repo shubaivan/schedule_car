@@ -42,6 +42,8 @@ class TaskFileController extends TasksController
     }
 
     #[Route('/page/{page}', name: 'api_tasks_file_page', methods: ['GET'], requirements: ['page' => '\d+'])]
+    // Та сама сторінка з версією превʼю в адресі (офісні файли, див. TaskPresenter::attachment).
+    #[Route('/r{rev}/page/{page}', name: 'api_tasks_file_page_rev', methods: ['GET'], requirements: ['rev' => '[0-9a-f]{8}', 'page' => '\d+'])]
     public function page(TaskAttachment $attachment, int $page, Request $request): Response
     {
         $hd = $request->query->getBoolean('hd');

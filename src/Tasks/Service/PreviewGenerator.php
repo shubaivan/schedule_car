@@ -40,6 +40,9 @@ class PreviewGenerator
     /** Повторно ставити файл у чергу не частіше (поки попередня порція ще в роботі). */
     private const int QUEUED_TTL = 300;
 
+    /** Після перетворення ставити сторінки у фон (вимикає лише refitSheet: тисячі старих файлів — на вимогу). */
+    private bool $queuePages = true;
+
     public function __construct(
         private AttachmentStorage $storage,
         private LoggerInterface $logger,
@@ -126,7 +129,7 @@ class PreviewGenerator
         if ($slot !== null) {
             try {
                 if (! is_file($target)) {
-                    $broken = $this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE, $target, self::WEB_TIMEOUT);
+                    $broken = $this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE, $target, self::WEB_TIMEOUT, trim: $this->trims($attachment));
 
                     if (! is_file($target) && ! $broken) {
                         @touch($slow);
@@ -167,7 +170,7 @@ class PreviewGenerator
             }
 
             // .failed — лише коли PDF справді не малюється; таймаут чи зупинка воркера — ні.
-            if ($this->renderPdfPage($pdf, $n, self::PAGE, $target, self::BACKGROUND_TIMEOUT, background: true)) {
+            if ($this->renderPdfPage($pdf, $n, self::PAGE, $target, self::BACKGROUND_TIMEOUT, background: true, trim: $this->trims($attachment))) {
                 @touch($target . '.failed');
             }
         }
@@ -181,7 +184,7 @@ class PreviewGenerator
             $target = $this->storage->page($attachment, $page, true);
 
             if (! is_file($target) && ! $this->failed($target)) {
-                if ($this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE_HD, $target, self::BACKGROUND_TIMEOUT, background: true)) {
+                if ($this->renderPdfPage($this->storage->pdf($attachment), $page, self::PAGE_HD, $target, self::BACKGROUND_TIMEOUT, background: true, trim: $this->trims($attachment))) {
                     @touch($target . '.failed');
                 }
             }
@@ -196,6 +199,65 @@ class PreviewGenerator
         $marker = $target . '.failed';
 
         return is_file($marker) && time() - (int) filemtime($marker) < 86400;
+    }
+
+    /**
+     * Перегенерувати превʼю вже завантаженої Excel-таблиці «по ширині» (SheetFit) — для файлів,
+     * перетворених раніше. Сторінки старого PDF видаляються; нові малюються при першому перегляді.
+     *
+     * @return bool false — конвертер зайнятий, спробувати пізніше
+     */
+    public function refitSheet(TaskAttachment $attachment): bool
+    {
+        if (! $this->trims($attachment)) {
+            return true;
+        }
+
+        // Не вийде — лишаємо старе превʼю як було (старий doc.pdf замінюється лише вдалим).
+        $state = [$attachment->getPreviewState(), $attachment->getPages(), $attachment->getWidth(), $attachment->getHeight()];
+        $pdf = $this->storage->pdf($attachment);
+        $backup = $pdf . '.bak';
+        $hadPdf = is_file($pdf) && copy($pdf, $backup);
+        $this->queuePages = false;
+
+        try {
+            $done = $this->office($attachment);
+        } catch (Throwable $e) {
+            $this->logger->warning('Sheet refit failed', ['attachment' => $attachment->getId(), 'error' => $e->getMessage()]);
+            $done = true;
+        } finally {
+            $this->queuePages = true;
+        }
+
+        if (! $done) {
+            return false;
+        }
+
+        if ($attachment->getPreviewState() !== TaskAttachment::PREVIEW_READY && $state[0] === TaskAttachment::PREVIEW_READY) {
+            // Разом зі станом — і старий PDF, якщо новий уже встиг його замінити.
+            if ($hadPdf) {
+                rename($backup, $pdf);
+            }
+            $attachment->previewReady($state[1], $state[2], $state[3]);
+        }
+
+        if (is_file($backup)) {
+            @unlink($backup);
+        }
+
+        // Сторінки старого PDF — геть; нові намалюються при першому перегляді.
+        $this->dropPages($attachment);
+
+        return true;
+    }
+
+    private function dropPages(TaskAttachment $attachment): void
+    {
+        $dir = $this->storage->previewDir($attachment);
+
+        foreach ([...glob($dir . '/page-*') ?: [], ...glob($dir . '/.queued*') ?: []] as $file) {
+            @unlink($file);
+        }
     }
 
     /** Поставити файл (або одну велику сторінку) у фонову чергу, якщо його там ще немає. */
@@ -304,7 +366,7 @@ class PreviewGenerator
         }
 
         $thumb = $this->storage->thumb($attachment);
-        $this->renderPdfPage($pdf, 1, self::THUMB, $thumb, 30);
+        $this->renderPdfPage($pdf, 1, self::THUMB, $thumb, 30, trim: $this->trims($attachment));
 
         if (! is_file($thumb)) {
             $attachment->previewFailed();
@@ -316,7 +378,7 @@ class PreviewGenerator
         $attachment->previewReady($pages, $width, $height);
 
         // Решту сторінок — одразу у фон: коли людина відкриє перегляд, вони вже будуть готові.
-        if ($attachment->getId() !== null) {
+        if ($attachment->getId() !== null && $this->queuePages) {
             $this->queue($attachment);
         }
 
@@ -346,16 +408,32 @@ class PreviewGenerator
             // а спільний профіль двох процесів LibreOffice ламає.
             $profile = $this->storage->root() . '/.lo-profile';
             $work = $dir . '/convert';
+            $this->clean($work);
             @mkdir($work, 0775, true);
 
-            $process = new Process([
-                'nice', '-n', '10', $binary,
-                '-env:UserInstallation=file://' . $profile,
-                '--headless', '--norestore', '--nologo', '--nofirststartwizard',
-                '--convert-to', 'pdf', '--outdir', $work,
-                $this->storage->original($attachment),
-            ], null, ['HOME' => $profile]);
-            $process->setTimeout(90)->run();
+            // Excel: копія з «вмістити по ширині», щоб широка таблиця не різалась на сторінки (SheetFit).
+            $source = $this->storage->original($attachment);
+            $name = $attachment->getOriginalName();
+
+            if (SheetFit::isSheet($name)) {
+                $xlsx = $source;
+
+                if (SheetFit::needsXlsx($name)) {
+                    // Не вийшло (таймаут, «xls», що насправді HTML) — перетворюємо оригінал, як раніше.
+                    try {
+                        $this->libreOffice($binary, $profile, 'xlsx', $work . '/xlsx', $source);
+                    } catch (Throwable $e) {
+                        $this->logger->info('xls to xlsx failed', ['attachment' => $attachment->getId(), 'error' => $e->getMessage()]);
+                    }
+                    $xlsx = (glob($work . '/xlsx/*.xlsx') ?: [null])[0];
+                }
+
+                if ($xlsx !== null) {
+                    $source = SheetFit::fit($xlsx, $work . '/sheet.xlsx') ? $work . '/sheet.xlsx' : $xlsx;
+                }
+            }
+
+            $process = $this->libreOffice($binary, $profile, 'pdf', $work, $source);
 
             $produced = glob($work . '/*.pdf') ?: [];
 
@@ -364,13 +442,14 @@ class PreviewGenerator
                     'attachment' => $attachment->getId(),
                     'error' => mb_substr($process->getErrorOutput(), 0, 500),
                 ]);
+                $this->clean($work);
                 $attachment->previewFailed();
 
                 return true;
             }
 
             rename($produced[0], $this->storage->pdf($attachment));
-            @rmdir($work);
+            $this->clean($work);
 
             return $this->pdf($attachment, $this->storage->pdf($attachment));
         } finally {
@@ -379,11 +458,42 @@ class PreviewGenerator
         }
     }
 
+    private function libreOffice(string $binary, string $profile, string $format, string $outDir, string $file): Process
+    {
+        $process = new Process([
+            'nice', '-n', '10', $binary,
+            '-env:UserInstallation=file://' . $profile,
+            '--headless', '--norestore', '--nologo', '--nofirststartwizard',
+            '--convert-to', $format, '--outdir', $outDir,
+            $file,
+        ], null, ['HOME' => $profile]);
+        $process->setTimeout(90)->run();
+
+        return $process;
+    }
+
+    /** Тимчасова тека перетворення — порожня перед і після (лишки попереднього збою не підхопимо). */
+    private function clean(string $dir): void
+    {
+        foreach (['/xlsx/*', '/xlsx/.~lock*', '/*', '/.~lock*'] as $pattern) {
+            foreach (glob($dir . $pattern) ?: [] as $file) {
+                is_dir($file) ? @rmdir($file) : @unlink($file);
+            }
+        }
+        @rmdir($dir);
+    }
+
+    /** Таблиці Excel: біле поле навколо таблиці обрізаємо (сторінка A4 майже порожня, таблиця — дрібна). */
+    private function trims(TaskAttachment $attachment): bool
+    {
+        return $attachment->getKind() === TaskAttachment::KIND_OFFICE && SheetFit::isSheet($attachment->getOriginalName());
+    }
+
     /**
      * @return bool true — сторінку не намалювати в принципі (pdftoppm сам відповів помилкою: битий PDF);
      *              false — намальовано або перервано ззовні (таймаут, сигнал при зупинці воркера, OOM) — спробувати пізніше
      */
-    private function renderPdfPage(string $pdf, int $page, int $size, string $target, int $timeout = self::BACKGROUND_TIMEOUT, bool $background = false): bool
+    private function renderPdfPage(string $pdf, int $page, int $size, string $target, int $timeout = self::BACKGROUND_TIMEOUT, bool $background = false, bool $trim = false): bool
     {
         // Малюємо в тимчасовий файл і переносимо лише вдалий результат: два одночасні запити
         // тієї самої сторінки не віддадуть недописаний JPEG, а збій чи таймаут не лишить у кеші
@@ -411,6 +521,9 @@ class PreviewGenerator
         }
 
         if ($ok) {
+            if ($trim) {
+                $this->trim($tmp);
+            }
             rename($tmp, $target);
 
             return false;
@@ -421,6 +534,33 @@ class PreviewGenerator
         }
 
         return $broken;
+    }
+
+    /** Обрізати біле поле навколо вмісту (з невеликим відступом); не вийшло — лишаємо як є. */
+    private function trim(string $jpeg): void
+    {
+        $image = @imagecreatefromjpeg($jpeg);
+
+        if (! $image instanceof GdImage) {
+            return;
+        }
+
+        $white = imagecolorallocate($image, 255, 255, 255);
+        // Поріг 0.1: JPEG дає майже-білий шум біля ліній, його вважаємо полем.
+        $cropped = @imagecropauto($image, IMG_CROP_THRESHOLD, 0.1, (int) $white);
+        unset($image);
+
+        if (! $cropped instanceof GdImage) {
+            return;
+        }
+
+        $width = imagesx($cropped);
+        $height = imagesy($cropped);
+        $margin = max(12, (int) round(max($width, $height) * 0.02));
+        $out = imagecreatetruecolor($width + 2 * $margin, $height + 2 * $margin);
+        imagefill($out, 0, 0, (int) imagecolorallocate($out, 255, 255, 255));
+        imagecopy($out, $cropped, $margin, $margin, 0, 0, $width, $height);
+        imagejpeg($out, $jpeg, 82);
     }
 
     private function load(string $path, string $mime): ?GdImage
