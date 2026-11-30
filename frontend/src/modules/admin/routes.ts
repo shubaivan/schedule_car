@@ -4,6 +4,7 @@ import type { RouteRecordRaw } from 'vue-router'
 const AuditPage = () => import('./AuditPage.vue')
 const JoinRequestsPage = () => import('./JoinRequestsPage.vue')
 const RolesPage = () => import('./RolesPage.vue')
+const NewsPage = () => import('./NewsPage.vue')
 
 const plan = { shell: 'plan' as const }
 
@@ -15,5 +16,7 @@ export const adminRoutes: RouteRecordRaw[] = [
     // Заявки на приєднання з бота: список і картка заявки — маршрути, не модалки.
     { path: '/admin/join/:id(\\d+)?', name: 'admin-join', component: JoinRequestsPage, meta: { ...plan, title: 'Заявки на приєднання' } },
     // Ролі й доступ: хто яку роль має, що кожна роль може, суперадміни, історія змін.
+    // «Що нового»: оголошення для всіх (суперадмін пише й публікує).
+    { path: '/admin/news', name: 'admin-news', component: NewsPage, meta: { ...plan, title: 'Що нового' } },
     { path: '/admin/roles/:tab(people|matrix|super|history)?', name: 'admin-roles', component: RolesPage, meta: { ...plan, title: 'Ролі й доступ' } },
 ]

@@ -7,6 +7,7 @@ import { useSession } from '../../../app/store'
 import { useChronicleCounts } from '../chronicle'
 import NotificationBell from '../../../plan/notifications/NotificationBell.vue'
 import NotificationsHost from '../../../plan/notifications/NotificationsHost.vue'
+import NewsPopup from '../../../plan/news/NewsPopup.vue'
 import PresenceIndicator from '../../../plan/PresenceIndicator.vue'
 import { presenceSection, usePresence } from '../../../plan/presence'
 import { typing } from '../../../plan/layers'
@@ -302,5 +303,6 @@ onBeforeUnmount(() => {
         </nav>
 
         <NotificationsHost />
+        <NewsPopup />
     </div>
 </template>

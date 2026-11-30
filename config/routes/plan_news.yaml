@@ -1,0 +1,6 @@
+# «Що нового» — оголошення для всіх (/api/plan/news).
+plan_news:
+    resource:
+        path: ../../src/Plan/News/
+        namespace: App\Plan\News
+    type: attribute

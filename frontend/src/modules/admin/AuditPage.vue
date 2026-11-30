@@ -315,6 +315,9 @@ onBeforeUnmount(() => {
                 <router-link v-if="canSeeJoinRequests(session.user)" class="t-btn small ghost" :to="{ name: 'admin-join' }" title="Хто просить доступ через бота">
                     Заявки на приєднання
                 </router-link>
+                <router-link class="t-btn small ghost" :to="{ name: 'admin-news' }" title="Оголошення для всіх: нові можливості й виправлення" data-testid="admin-news-link">
+                    Що нового
+                </router-link>
                 <router-link class="t-btn small ghost" :to="{ name: 'drive-status' }" title="Стан копіювання файлів на Google Диск">Google Диск</router-link>
                 <a class="t-btn small ghost" :href="csvHref" download :title="'CSV, до ' + (meta?.csvMax ?? 50000).toLocaleString('uk-UA') + ' рядків за поточними фільтрами'">
                     Експорт CSV
