@@ -19,6 +19,7 @@ const body = ref('')
 const preview = ref(false)
 const busy = ref(false)
 const confirmPublish = ref<number | null>(null)
+const confirmDelete = ref<number | null>(null)
 
 async function load() {
     try {
@@ -73,6 +74,12 @@ async function publish(n: NewsAdminItem) {
     }
 }
 async function remove(n: NewsAdminItem) {
+    if (confirmDelete.value !== n.id) {
+        confirmDelete.value = n.id
+        window.setTimeout(() => confirmDelete.value === n.id && (confirmDelete.value = null), 4000)
+        return
+    }
+    confirmDelete.value = null
     try {
         await newsApi.remove(n.id)
         if (editing.value === n.id) reset()
@@ -120,10 +127,20 @@ const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('uk-UA'
                 <NewsBody :body="n.body" />
                 <div class="row">
                     <button type="button" class="t-btn small ghost" @click="edit(n)">Змінити</button>
-                    <button v-if="n.draft" type="button" class="t-btn small primary" :data-testid="'news-publish-' + n.id" @click="publish(n)">
+                    <button
+                        v-if="n.draft"
+                        type="button"
+                        class="t-btn small primary"
+                        :disabled="editing === n.id"
+                        :title="editing === n.id ? 'Спершу збережіть правку' : undefined"
+                        :data-testid="'news-publish-' + n.id"
+                        @click="publish(n)"
+                    >
                         {{ confirmPublish === n.id ? 'Точно показати всім?' : 'Опублікувати' }}
                     </button>
-                    <button v-if="n.draft" type="button" class="t-btn small ghost" @click="remove(n)">Видалити</button>
+                    <button v-if="n.draft" type="button" class="t-btn small ghost" @click="remove(n)">
+                        {{ confirmDelete === n.id ? 'Точно видалити?' : 'Видалити' }}
+                    </button>
                 </div>
             </li>
             <li v-if="!items.length && !error" class="p-news-hint">Оголошень ще немає.</li>

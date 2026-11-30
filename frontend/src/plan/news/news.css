@@ -141,3 +141,8 @@
     gap: 8px;
     margin-top: 6px;
 }
+/* Під віконцем «Що нового» сторінка не прокручується. */
+html.p-news-lock,
+html.p-news-lock body {
+    overflow: hidden;
+}
