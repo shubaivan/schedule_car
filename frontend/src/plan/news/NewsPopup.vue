@@ -7,9 +7,9 @@ import './news.css'
 
 /**
  * «Що нового» (Олександр 26.11): один раз після відкриття «Плану» — найсвіжіше оголошення,
- * якого людина ще не закрила. «Зрозуміло», ✕, Esc, клік повз чи «Назад» на телефоні — закрито
- * назавжди (і все старіше теж). Поки відкрите — клавіші сторінки під ним не спрацьовують.
- * Немає оголошення чи помилка мережі — нічого не показуємо.
+ * якого людина ще не закрила. Картка зверху поверх сторінки, але не модалка (правило «Плану»):
+ * сторінка під нею працює. «Зрозуміло», ✕, Esc чи «Назад» на телефоні — закрито назавжди
+ * (і все старіше теж). Немає оголошення чи помилка мережі — нічого не показуємо.
  */
 const item = ref<NewsItem | null>(null)
 const ok = ref<HTMLButtonElement | null>(null)
@@ -26,7 +26,6 @@ onMounted(async () => {
         if (!item.value) return
         open.value = true
         window.addEventListener('keydown', onKey, true)
-        document.documentElement.classList.add('p-news-lock')
         await nextTick()
         // Людина вже щось друкує — фокус не забираємо.
         const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
@@ -38,17 +37,14 @@ onMounted(async () => {
 onBeforeUnmount(release)
 
 function onKey(e: KeyboardEvent) {
-    if (e.key === 'Tab') return
-    // Ні Esc, ні гарячі клавіші «Плану» не доходять до сторінки під віконцем.
+    // Esc закриває саме картку, а не ще й відкриту під нею задачу.
+    if (e.key !== 'Escape') return
     e.stopImmediatePropagation()
-    if (e.key === 'Escape') {
-        e.preventDefault()
-        close()
-    }
+    e.preventDefault()
+    close()
 }
 function release() {
     window.removeEventListener('keydown', onKey, true)
-    document.documentElement.classList.remove('p-news-lock')
 }
 function close() {
     const shown = item.value
@@ -61,8 +57,8 @@ function close() {
 </script>
 
 <template>
-    <div v-if="visible && item" class="p-news-back" data-testid="news-popup" @click.self="close">
-        <section class="p-news" role="dialog" aria-modal="true" aria-labelledby="p-news-title">
+    <div v-if="visible && item" class="p-news-dock" data-testid="news-popup">
+        <section class="p-news" role="region" aria-live="polite" aria-labelledby="p-news-title">
             <header>
                 <span class="p-news-tag">Що нового</span>
                 <button type="button" class="p-news-x" aria-label="Закрити" @click="close">✕</button>

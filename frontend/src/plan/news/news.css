@@ -1,13 +1,18 @@
 /* «Що нового»: спливаюче оголошення й сторінка суперадміна. */
-.p-news-back {
+.p-news-dock {
     position: fixed;
-    inset: 0;
+    top: 64px;
+    left: 0;
+    right: 0;
     z-index: 300;
     display: flex;
-    align-items: center;
     justify-content: center;
-    padding: 16px;
-    background: rgba(15, 23, 42, 0.45);
+    padding: 0 16px;
+    pointer-events: none;
+}
+.p-news-dock .p-news {
+    pointer-events: auto;
+    max-height: calc(100dvh - 96px);
 }
 .p-news {
     width: min(520px, 100%);
@@ -17,7 +22,7 @@
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: var(--p-r-lg, 16px);
-    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.35);
     padding: 18px 20px 16px;
     font-family: var(--p-font);
 }
@@ -140,9 +145,4 @@
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 6px;
-}
-/* Під віконцем «Що нового» сторінка не прокручується. */
-html.p-news-lock,
-html.p-news-lock body {
-    overflow: hidden;
 }
