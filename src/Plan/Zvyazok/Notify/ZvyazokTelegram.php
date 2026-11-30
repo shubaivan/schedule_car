@@ -9,7 +9,6 @@ use App\Plan\People\PhoneFormat;
 use App\Plan\Telegram\PlanBotMode;
 use App\Plan\Zvyazok\ZvyazokAccess;
 use App\Repository\TelegramUserRepository;
-use App\Tasks\Service\TaskNotifier;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
@@ -37,6 +36,8 @@ final class ZvyazokTelegram
     public const int THROTTLE_MINUTES = 10;
     /** Скільки секунд після heartbeat людина вважається «зараз у Звʼязку». */
     public const int PRESENT_SECONDS = 90;
+    /** Старіше — не пишемо (воркер лежав, черга наздоганяє): застарілі «нові» сповіщення лише заважають. */
+    public const int MAX_AGE_MINUTES = 20;
 
     public function __construct(
         private readonly Connection $db,
@@ -59,13 +60,17 @@ final class ZvyazokTelegram
         }
 
         $message = $this->db->fetchAssociative(
-            'SELECT m.id, m.chat_id, m.author_id, m.body, m.deleted_at, c.kind, c.title,
-                    (SELECT count(*) FROM plan_chat_attachment a WHERE a.message_id = m.id) AS files
-               FROM plan_chat_message m JOIN plan_chat c ON c.id = m.chat_id WHERE m.id = ?',
+            sprintf(
+                "SELECT m.id, m.chat_id, m.author_id, m.body, m.deleted_at, c.kind, c.title,
+                        (m.created_at < LOCALTIMESTAMP - interval '%d minutes') AS stale,
+                        (SELECT count(*) FROM plan_chat_attachment a WHERE a.message_id = m.id) AS files
+                   FROM plan_chat_message m JOIN plan_chat c ON c.id = m.chat_id WHERE m.id = ?",
+                self::MAX_AGE_MINUTES,
+            ),
             [$messageId],
         );
 
-        if ($message === false || $message['deleted_at'] !== null) {
+        if ($message === false || $message['deleted_at'] !== null || (bool) $message['stale']) {
             return 0;
         }
 
@@ -118,16 +123,31 @@ final class ZvyazokTelegram
 
             $user = $this->users->find($userId);
 
-            if ($user === null || ! $this->access->can($user) || ! TaskNotifier::reachable($user)) {
+            if ($user === null || ! $this->access->can($user) || ! self::reachable($user)) {
+                continue;
+            }
+
+            // Спершу «займаємо» (інший запуск того самого завдання вже не напише), потім шлемо;
+            // не вийшло надіслати — повертаємо як було.
+            $before = $this->db->fetchAssociative(
+                'UPDATE plan_chat_member m SET tg_notified_id = :id, tg_notified_at = LOCALTIMESTAMP(0)
+                   FROM (SELECT tg_notified_id, tg_notified_at FROM plan_chat_member WHERE chat_id = :chat AND user_id = :user FOR UPDATE) old
+                  WHERE m.chat_id = :chat AND m.user_id = :user AND COALESCE(m.tg_notified_id, 0) < :id
+              RETURNING old.tg_notified_id, old.tg_notified_at',
+                ['id' => $messageId, 'chat' => $chatId, 'user' => $userId],
+            );
+
+            if ($before === false) {
                 continue;
             }
 
             if ($this->send($user, $message, $author, (int) ($unread['total'] ?? 1), $mention)) {
-                $this->db->executeStatement(
-                    'UPDATE plan_chat_member SET tg_notified_id = ?, tg_notified_at = LOCALTIMESTAMP(0) WHERE chat_id = ? AND user_id = ?',
-                    [$messageId, $chatId, $userId],
-                );
                 ++$sent;
+            } else {
+                $this->db->executeStatement(
+                    'UPDATE plan_chat_member SET tg_notified_id = ?, tg_notified_at = ? WHERE chat_id = ? AND user_id = ? AND tg_notified_id = ?',
+                    [$before['tg_notified_id'], $before['tg_notified_at'], $chatId, $userId, $messageId],
+                );
             }
         }
 
@@ -146,7 +166,7 @@ final class ZvyazokTelegram
         $who = $author !== null ? PhoneFormat::named($author->shortName(), $author->getPhoneNumber()) : '—';
         $group = $message['kind'] === 'group';
         $where = $group ? '«' . (string) $message['title'] . '»' : $who;
-        $head = $mention ? '🔔 <b>Вас згадали · ' . $this->e($where) . '</b>' : '💬 <b>Звʼязок · ' . $this->e($where) . '</b>';
+        $head = '💬 <b>Звʼязок · ' . $this->e($where) . '</b>' . ($mention ? "\n🔔 Вас згадали в цьому чаті" : '');
         $body = $this->e(mb_strimwidth((string) $message['body'], 0, 600, '…'));
         $files = (int) $message['files'];
 
@@ -177,6 +197,13 @@ final class ZvyazokTelegram
 
             return false;
         }
+    }
+
+    /** Чи можна писати людині в бот: справжній Telegram id — число (не «staff-…», «demo-…»). Як у TaskNotifier. */
+    private static function reachable(TelegramUser $user): bool
+    {
+        return ! $user->isArchived() &&
+            (ctype_digit((string) $user->getChatId()) || ctype_digit(ltrim((string) $user->getTelegramId(), '-')));
     }
 
     private static function filesWord(int $n): string

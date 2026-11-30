@@ -101,7 +101,7 @@ class ZvyazokTelegramTest extends KernelTestCase
         $this->fresh();
         $fourth = $this->zv->post($ann, $chat, '@' . $bob->shortName() . ' глянь', null, [(int) $bob->getId()]);
         self::assertSame(1, $this->telegram->notify($fourth['id']), 'Кирило вже отримав і не читав — лише згаданий Борис');
-        self::assertStringContainsString('Вас згадали', $this->sent()[$bob->getTelegramId()]);
+        self::assertStringContainsString('Вас згадали в цьому чаті', $this->sent()[$bob->getTelegramId()]);
 
         // Прочитав — наступне знову приходить.
         $this->zv->read($bob, $chat, $fourth['id']);
@@ -135,6 +135,32 @@ class ZvyazokTelegramTest extends KernelTestCase
         $this->fresh();
         $next = $this->zv->post($ann, $chat, 'Ще', null, []);
         self::assertSame(0, $this->telegram->notify($next['id']));
+
+        // Увімкнув знову, але повідомлення застаріло (воркер наздоганяє чергу) — не пишемо.
+        self::getContainer()->get(NotificationPreferences::class)->save($bob, ['groups' => ['zvyazok' => ['telegram' => true]]], false);
+        $old = $this->zv->post($ann, $chat, 'Давнє', null, []);
+        $this->db->executeStatement("UPDATE plan_chat_message SET created_at = LOCALTIMESTAMP - interval '1 hour' WHERE id = ?", [$old['id']]);
+        self::assertSame(0, $this->telegram->notify($old['id']));
+    }
+
+    public function testFailedSendReleasesTheClaimAndArchivedMemberGetsNothing(): void
+    {
+        $ann = $this->user('Анна');
+        $bob = $this->user('Борис');
+        $gone = $this->user('Звільнений');
+        $chat = $this->zv->group($ann, 'Склад', [(int) $bob->getId(), (int) $gone->getId()]);
+        $gone->archive();
+        $this->em->flush();
+        $msg = $this->zv->post($ann, $chat, 'Привіт', null, []);
+
+        // Telegram відповів помилкою — позначки «вже написали» не лишається, повтор черги спробує ще.
+        $this->bot->willReceive(['description' => 'Bad Request: chat not found'], false);
+        self::assertSame(0, $this->telegram->notify($msg['id']));
+        self::assertNull($this->db->fetchOne('SELECT tg_notified_id FROM plan_chat_member WHERE chat_id = ? AND user_id = ?', [$chat, $bob->getId()]));
+
+        $this->fresh();
+        self::assertSame(1, $this->telegram->notify($msg['id']));
+        self::assertArrayNotHasKey($gone->getTelegramId(), $this->sent());
     }
 
     private function fresh(): void
