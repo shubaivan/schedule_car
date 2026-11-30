@@ -97,6 +97,11 @@ class TaskMessageEditFilesTest extends WebTestCase
             static fn (string $t) => str_starts_with($t, 'file_'),
         )));
 
+        self::assertSame(0, (int) $conn->fetchOne(
+            "SELECT count(*) FROM notification n JOIN plan_event e ON e.id = n.event_id WHERE n.user_id = ? AND e.type IN ('file_removed', 'file_added')",
+            [$colleague->getId()],
+        ), 'Правка своїх файлів — тиха: без дзвіночка колегам');
+
         // Чужий/вже прибраний файл — помилка; порожнє повідомлення не лишається.
         $this->client->request('POST', $edit, ['text' => 'Нове креслення', 'remove' => [$pdf['id']]]);
         self::assertResponseStatusCodeSame(422);

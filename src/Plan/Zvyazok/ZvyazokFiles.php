@@ -209,6 +209,12 @@ class ZvyazokFiles
         return $this->root . '/previews/' . $id . '/thumb.jpg';
     }
 
+    /** Файл прибрали з повідомлення правкою: мініатюра більше не потрібна, оригінал лишається. */
+    public function dropThumb(int $id): void
+    {
+        $this->fs->remove($this->root . '/previews/' . $id);
+    }
+
     /** Прибрати недописаний файл (транзакція впала після запису). */
     public function discard(string $relative, int $id): void
     {

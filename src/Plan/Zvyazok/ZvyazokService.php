@@ -511,7 +511,16 @@ final class ZvyazokService
             }
 
             $this->db->transactional(function () use ($me, $messageId, $chatId, $row, $body, $textChanged, $note, $removing, $ready, &$written): void {
+                // Дві вкладки зберігають одночасно — друга чекає; стан файлів перевіряємо під блокуванням.
+                $this->db->fetchOne('SELECT id FROM plan_chat_message WHERE id = ? FOR UPDATE', [$messageId]);
                 $now = self::now();
+                $there = array_map('intval', $this->db->fetchFirstColumn('SELECT id FROM plan_chat_attachment WHERE message_id = ?', [$messageId]));
+                $removeIds = array_map(static fn (array $a) => (int) $a['id'], $removing);
+
+                if (array_diff($removeIds, $there) !== [] || count($there) - count($removeIds) + count($ready) > ZvyazokFiles::MAX_FILES) {
+                    throw new ZvyazokException('Повідомлення щойно змінили в іншій вкладці — оновіть сторінку.', 409);
+                }
+
                 $this->db->executeStatement(
                     'INSERT INTO plan_chat_message_edit (id, message_id, old_body, files_note, edited_at) VALUES (nextval(\'plan_chat_message_edit_id_seq\'), ?, ?, ?, ?)',
                     [$messageId, $row['body'], $note, $now],
@@ -575,6 +584,11 @@ final class ZvyazokService
             if ($w['image']) {
                 $this->files?->thumb($w['id'], $w['path']);
             }
+        }
+
+        // Мініатюри прибраних — геть (оригінал лишається, див. plan_removed_file).
+        foreach ($removing as $a) {
+            $this->files?->dropThumb((int) $a['id']);
         }
 
         $this->toDrive(array_column($written, 'id'));

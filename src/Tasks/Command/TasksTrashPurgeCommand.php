@@ -97,10 +97,13 @@ final class TasksTrashPurgeCommand extends Command
     /** @return list<array{id: int|string, path: string}> */
     private function files(int $taskId): array
     {
+        // + файли, які автори прибрали правкою своїх повідомлень (оригінали лежать у сховищі).
         /** @var list<array{id: int|string, path: string}> */
         return $this->db->fetchAllAssociative(
-            'SELECT a.id, a.path FROM task_attachment a JOIN task_message m ON m.id = a.message_id WHERE m.task_id = ? ORDER BY a.id',
-            [$taskId],
+            "SELECT a.id, a.path FROM task_attachment a JOIN task_message m ON m.id = a.message_id WHERE m.task_id = :t
+             UNION ALL SELECT r.file_id, r.path FROM plan_removed_file r WHERE r.source = 'task' AND r.subject_id = :t
+             ORDER BY 1",
+            ['t' => $taskId],
         );
     }
 
@@ -125,6 +128,7 @@ final class TasksTrashPurgeCommand extends Command
                 $this->db->executeStatement(sprintf("DELETE FROM %s WHERE subject_type = 'task' AND subject_id = ?", $table), [$id]);
             }
 
+            $this->db->executeStatement("DELETE FROM plan_removed_file WHERE source = 'task' AND subject_id = ?", [$id]);
             // Чат, вкладення (рядки), учасники, відділи, мітки, прочитане, ★ — каскадом.
             $this->db->executeStatement('DELETE FROM task WHERE id = ?', [$id]);
             $this->events->record(new SubjectDeleted(SubjectRef::task($id), null, title: $title, purged: true));

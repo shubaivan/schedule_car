@@ -9,6 +9,7 @@ use App\Plan\Event\ApprovalRequested;
 use App\Plan\Event\CommentAdded;
 use App\Plan\Event\DriveAuthBroken;
 use App\Plan\Event\FileAdded;
+use App\Plan\Event\FileRemoved;
 use App\Plan\Event\MemberAdded;
 use App\Plan\Event\PlanEvent;
 use App\Plan\Event\PurchaseRecorded;
@@ -129,7 +130,7 @@ final class AudienceResolver
     /** Подія, яку сервіс явно позначив «без сповіщення» (тиха правка закупівлі, службовий файл). */
     private function notifies(PlanEvent $event): bool
     {
-        return ! (($event instanceof PurchaseRecorded || $event instanceof FileAdded) && ! $event->notify);
+        return ! (($event instanceof PurchaseRecorded || $event instanceof FileAdded || $event instanceof FileRemoved) && ! $event->notify);
     }
 
     /** @return list<int> */

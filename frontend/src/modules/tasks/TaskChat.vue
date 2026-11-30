@@ -596,7 +596,11 @@ function opened() {
     unreadFrom.value = props.task.readUpTo ?? null
     changedSince = props.task.now ?? null
     replyTo.value = null
-    if (editing.value) endEdit()
+    if (editing.value) {
+        // Текст правки не переїжджає в поле іншої задачі.
+        text.value = ''
+        endEdit()
+    }
     pinIndex.value = 0
     removing.value = new Set()
     scrollInitial()

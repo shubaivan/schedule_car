@@ -443,6 +443,18 @@ class TaskService
         $task = $message->getTask();
 
         $this->events->transactional(function () use ($message, $user, $text, $textChanged, $removing, $removedInfo, $files, $task): void {
+            // Дві вкладки зберігають одночасно — друга чекає й не прибере той самий файл удруге.
+            $conn = $this->em->getConnection();
+            $conn->fetchOne('SELECT id FROM task_message WHERE id = ? FOR UPDATE', [$message->getId()]);
+
+            if ($removedInfo !== [] && (int) $conn->fetchOne(
+                'SELECT count(*) FROM task_attachment WHERE message_id = :m AND id IN (:ids)',
+                ['m' => $message->getId(), 'ids' => array_column($removedInfo, 'id')],
+                ['ids' => ArrayParameterType::INTEGER],
+            ) !== count($removedInfo)) {
+                throw new TaskException('Цього файла вже немає в повідомленні — оновіть сторінку.');
+            }
+
             foreach ($removing as $a) {
                 $this->em->persist(new RemovedFile(
                     RemovedFile::SOURCE_TASK,
@@ -463,7 +475,7 @@ class TaskService
 
             if ($removedInfo !== []) {
                 // Посилання «Поділитися» на прибраний файл більше не відкриваються.
-                $this->em->getConnection()->executeStatement(
+                $conn->executeStatement(
                     "DELETE FROM share_link WHERE file_type = 'task' AND file_id IN (:ids)",
                     ['ids' => array_column($removedInfo, 'id')],
                     ['ids' => ArrayParameterType::INTEGER],
@@ -484,7 +496,7 @@ class TaskService
             }
 
             if ($removedInfo !== []) {
-                $this->events->record(new FileRemoved($ref, $user->getId(), names: array_column($removedInfo, 'name'), fileIds: array_column($removedInfo, 'id')));
+                $this->events->record(new FileRemoved($ref, $user->getId(), names: array_column($removedInfo, 'name'), fileIds: array_column($removedInfo, 'id'), notify: false));
             }
 
             if ($added !== []) {
