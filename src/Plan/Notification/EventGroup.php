@@ -48,6 +48,8 @@ enum EventGroup: string
     case Share = 'share';
     /** Службове для суперадміна: Google Диск відкликав доступ (важливе). */
     case System = 'system';
+    /** Нове повідомлення у «Звʼязку» (і згадка там) — лише Telegram (ZvyazokTelegram). */
+    case Zvyazok = 'zvyazok';
 
     public static function forEvent(PlanEvent $event): ?self
     {
@@ -94,6 +96,18 @@ enum EventGroup: string
             self::Lead => 'Нові ліди',
             self::Share => 'Мені поділились файлом',
             self::System => 'Службове: Google Диск',
+            self::Zvyazok => 'Звʼязок: нові повідомлення',
         };
+    }
+
+    /**
+     * Куди ця група взагалі доставляється. «Звʼязок» має свій лічильник непрочитаних —
+     * у дзвіночок і push не йде, лише Telegram.
+     *
+     * @return list<Channel>
+     */
+    public function channels(): array
+    {
+        return $this === self::Zvyazok ? [Channel::Telegram] : Channel::cases();
     }
 }

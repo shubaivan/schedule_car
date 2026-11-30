@@ -41,6 +41,8 @@ framework:
             App\Plan\EventStore\FanOut: plan
             # Сторінки PDF — у фоні воркером, а не в запиті сайту (PreviewGenerator).
             App\Tasks\Message\RenderPdfPages: async
+            # «Звʼязок» → Telegram: із затримкою, воркером (ZvyazokTelegram).
+            App\Plan\Zvyazok\Notify\ZvyazokNotify: async
 
             # Route your messages to the transports
             # 'App\Message\YourMessage': async

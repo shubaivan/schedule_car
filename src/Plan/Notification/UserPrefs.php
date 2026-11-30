@@ -43,7 +43,7 @@ final readonly class UserPrefs
      */
     public static function byDefault(Channel $channel, EventGroup $group, string $scope = NotificationSetting::SCOPE_MINE): bool
     {
-        if ($group === EventGroup::Warehouse) {
+        if ($group === EventGroup::Warehouse || ! in_array($channel, $group->channels(), true)) {
             return false;
         }
 

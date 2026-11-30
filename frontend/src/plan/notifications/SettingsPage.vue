@@ -234,7 +234,9 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
                                 <span v-if="g.important" class="p-nset-imp" title="Жовтий тост">важливе</span>
                             </th>
                             <td v-for="c in settings.channels" :key="c.id">
+                                <span v-if="g.channels && !g.channels.includes(c.id)" class="p-muted" title="Цей канал для цієї події не діє">—</span>
                                 <input
+                                    v-else
                                     type="checkbox"
                                     :aria-label="g.label + ' — ' + c.label"
                                     :checked="prefs.groups[g.id]?.[c.id] ?? false"

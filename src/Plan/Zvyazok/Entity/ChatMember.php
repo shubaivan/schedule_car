@@ -45,6 +45,13 @@ class ChatMember
     #[ORM\Column(name: 'left_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
     private ?DateTimeImmutable $leftAt = null;
 
+    /** До якого повідомлення людині вже написали в Telegram (ZvyazokTelegram) і коли. */
+    #[ORM\Column(name: 'tg_notified_id', type: Types::INTEGER, nullable: true)]
+    private ?int $tgNotifiedId = null;
+
+    #[ORM\Column(name: 'tg_notified_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $tgNotifiedAt = null;
+
     public function __construct(Chat $chat, TelegramUser $user)
     {
         $this->chat = $chat;

@@ -39,7 +39,8 @@ export interface NotificationPrefs {
 
 export interface NotificationSettings {
     prefs: NotificationPrefs
-    groups: { id: string; label: string; important: boolean }[]
+    /** channels — куди група доставляється (немає — усі канали). */
+    groups: { id: string; label: string; important: boolean; channels?: ChannelId[] }[]
     channels: { id: ChannelId; label: string }[]
     canWatchAll: boolean
     telegram: { bot: string | null; linked: boolean; planBot: boolean }

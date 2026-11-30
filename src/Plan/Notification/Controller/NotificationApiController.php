@@ -242,7 +242,7 @@ final class NotificationApiController extends TasksController
         $groups = [];
 
         foreach (EventGroup::cases() as $group) {
-            $groups[] = ['id' => $group->value, 'label' => $group->label(), 'important' => $group->important()];
+            $groups[] = ['id' => $group->value, 'label' => $group->label(), 'important' => $group->important(), 'channels' => array_map(static fn (Channel $c) => $c->value, $group->channels())];
         }
 
         return [

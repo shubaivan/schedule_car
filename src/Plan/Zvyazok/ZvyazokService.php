@@ -8,6 +8,8 @@ use App\Plan\Drive\SyncDriveFiles;
 use App\Plan\EventStore\PlanEventRecorder;
 use App\Plan\Files\Entity\RemovedFile;
 use App\Plan\Share\FileType;
+use App\Plan\Zvyazok\Notify\ZvyazokNotify;
+use App\Plan\Zvyazok\Notify\ZvyazokTelegram;
 use App\Repository\TelegramUserRepository;
 use App\Tasks\Service\TaskPresenter;
 use DateTimeImmutable;
@@ -15,8 +17,10 @@ use DateTimeInterface;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Throwable;
 
 /**
@@ -31,7 +35,7 @@ use Throwable;
  * Файли (Олександр 17.11): фото (стискаємо), офісні документи й PDF, до 20 МБ — ZvyazokFiles;
  * копія на Google Диску «План/<рік>/Звʼязок/№<id> <назва чату>/» (ZvyazokDriveFiles).
  * Новий учасник групи бачить усю історію (стрічка не фільтрується за joined_at).
- * Сповіщень у Telegram немає — лише лічильник непрочитаних (Олександр 17.11).
+ * Сповіщення в Telegram-бот Плану — ZvyazokTelegram (Олександр 30.11; до того лише лічильник).
  *
  * Усі запити — DBAL з перевіркою членства; помилка доступу — ZvyazokException(404),
  * щоб за id не можна було дізнатись, що чат існує.
@@ -51,6 +55,7 @@ final class ZvyazokService
         private readonly ?MessageBusInterface $bus = null,
         private readonly ?DriveClientFactory $drives = null,
         private readonly ?PlanEventRecorder $events = null,
+        private readonly ?LoggerInterface $logger = null,
     ) {
     }
 
@@ -351,8 +356,24 @@ final class ZvyazokService
         }
 
         $this->toDrive(array_column($written, 'id'));
+        $this->queueTelegram($id);
 
         return $this->one($me, $chatId, $id);
+    }
+
+    /** Сповіщення в Telegram — воркером через DELAY_MS (хто встиг прочитати — без нього). */
+    private function queueTelegram(int $messageId): void
+    {
+        if ($this->bus === null) {
+            return;
+        }
+
+        try {
+            $this->bus->dispatch(new ZvyazokNotify($messageId), [new DelayStamp(ZvyazokTelegram::DELAY_MS)]);
+        } catch (Throwable $e) {
+            // Повідомлення вже збережене — без сповіщення воно все одно в чаті з лічильником.
+            $this->logger?->warning('zvyazok: сповіщення не поставлено в чергу', ['message' => $messageId, 'error' => $e->getMessage()]);
+        }
     }
 
     /**
