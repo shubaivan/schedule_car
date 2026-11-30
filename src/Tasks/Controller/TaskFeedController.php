@@ -19,6 +19,7 @@ use DateTime;
 use DateTimeInterface;
 use DateTimeZone;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -172,6 +173,37 @@ class TaskFeedController extends TasksController
 
         try {
             $this->service->editMessage($message, $me, (string) ($this->payload($request)['text'] ?? ''));
+        } catch (TaskException $e) {
+            return $this->error($e);
+        }
+
+        return $this->json($this->presenter->message($message, $me, $this->feed->starredOf($me, [$messageId])));
+    }
+
+    /**
+     * Правка з файлами (multipart): text, remove[] — id файлів цього повідомлення, які прибрати,
+     * files[] — нові. PATCH вище лишається для правки лише тексту.
+     */
+    #[Route('/{id}/messages/{messageId}/edit', name: 'api_tasks_message_edit_files', methods: ['POST'], requirements: ['id' => '\d+', 'messageId' => '\d+'])]
+    public function editWithFiles(Task $task, int $messageId, Request $request): JsonResponse
+    {
+        [$me, $message] = $this->message($task, $messageId);
+
+        /** @var UploadedFile[] $files */
+        $files = array_values(array_filter(
+            (array) ($request->files->all()['files'] ?? []),
+            static fn ($f) => $f instanceof UploadedFile,
+        ));
+        $payload = $this->payload($request);
+
+        try {
+            $this->service->editMessage(
+                $message,
+                $me,
+                (string) ($payload['text'] ?? ''),
+                array_values(array_map('intval', (array) ($payload['remove'] ?? []))),
+                $files,
+            );
         } catch (TaskException $e) {
             return $this->error($e);
         }

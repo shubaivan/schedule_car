@@ -37,7 +37,8 @@ const error = ref('')
 const text = ref('')
 const pending = ref<{ file: File; url: string | null }[]>([])
 // Прикріплені, але не відправлені файли — автооновлення сторінки їх не скине.
-useIdleReloadHold(() => pending.value.length > 0)
+// Правка відкрита — теж (інакше зміни в ній загубляться).
+useIdleReloadHold(() => pending.value.length > 0 || editing.value !== null)
 const mentions = ref<number[]>([])
 const sending = ref(false)
 const dragging = ref(false)
@@ -46,6 +47,12 @@ const mentionQuery = ref<string | null>(null)
 const mentionIndex = ref(0)
 const replyTo = ref<Message | null>(null)
 const editing = ref<Message | null>(null)
+/** Правка: файли повідомлення, які лишаються (✕ — прибрати); нові — у pending. */
+const editKeep = ref<Attachment[]>([])
+/** Файли, прикріплені до нового повідомлення до початку правки, — повернуться після неї. */
+let stashed: { file: File; url: string | null }[] = []
+const editRemoved = computed(() => (editing.value ? editing.value.attachments.filter((a) => !editKeep.value.some((k) => k.id === a.id)) : []))
+const editsFiles = computed(() => !!editing.value && !!feedApi.value.editFiles)
 const highlighted = ref<number | null>(null)
 const pinIndex = ref(0)
 
@@ -186,6 +193,15 @@ function replace(updated: Message) {
     }
     // eslint-disable-next-line vue/no-mutating-props -- задача — спільний обʼєкт сторінки: файли оновлюємо на місці, як і раніше
     if (updated.deleted) props.task.files = props.task.files.filter((f) => f.messageId !== updated.id)
+    else {
+        // Правка з файлами: прибране зникає зі списку файлів задачі, нове з'являється.
+        const own = new Set(updated.attachments.map((a) => a.id))
+        const known = new Set(props.task.files.map((f) => f.id))
+        const kept = props.task.files.filter((f) => f.messageId !== updated.id || own.has(f.id))
+        const added = updated.attachments.filter((a) => !known.has(a.id))
+        // eslint-disable-next-line vue/no-mutating-props -- як вище: список файлів задачі оновлюємо на місці
+        if (kept.length !== props.task.files.length || added.length) props.task.files.splice(0, props.task.files.length, ...kept, ...added)
+    }
 }
 
 // --- опитування ---
@@ -250,14 +266,22 @@ function replaceAttachment(a: Attachment) {
 
 // --- дії з повідомленням ---
 function startReply(m: Message) {
-    editing.value = null
+    if (editing.value) {
+        text.value = ''
+        endEdit()
+    }
     replyTo.value = m
     nextTick(() => box.value?.focus())
 }
 
 function startEdit(m: Message) {
+    if (!editing.value) {
+        stashed = pending.value
+        pending.value = []
+    } else dropPending()
     replyTo.value = null
     editing.value = m
+    editKeep.value = [...m.attachments]
     text.value = m.text
     nextTick(() => {
         autosize()
@@ -266,10 +290,28 @@ function startEdit(m: Message) {
 }
 
 function cancelCompose() {
-    if (editing.value) text.value = ''
-    editing.value = null
+    if (editing.value) {
+        text.value = ''
+        endEdit()
+    }
     replyTo.value = null
     nextTick(autosize)
+}
+
+/** Правку закінчено чи скасовано: нові файли правки — геть, відкладені для нового повідомлення — назад. */
+function endEdit() {
+    dropPending()
+    pending.value = stashed
+    stashed = []
+    editing.value = null
+    editKeep.value = []
+}
+function dropPending() {
+    pending.value.forEach((p) => p.url && URL.revokeObjectURL(p.url))
+    pending.value = []
+}
+function unkeep(id: number) {
+    editKeep.value = editKeep.value.filter((a) => a.id !== id)
 }
 
 async function togglePin(m: Message) {
@@ -346,7 +388,7 @@ function pick(e: Event) {
     input.value = ''
 }
 function onPaste(e: ClipboardEvent) {
-    if (e.clipboardData?.files.length && !editing.value) {
+    if (e.clipboardData?.files.length && (!editing.value || editsFiles.value)) {
         addFiles(e.clipboardData.files)
         e.preventDefault()
     }
@@ -364,7 +406,7 @@ function dragLeave() {
 function drop(e: DragEvent) {
     dragDepth = 0
     dragging.value = false
-    if (e.dataTransfer?.files.length && !editing.value) addFiles(e.dataTransfer.files)
+    if (e.dataTransfer?.files.length && (!editing.value || editsFiles.value)) addFiles(e.dataTransfer.files)
 }
 
 async function send() {
@@ -373,9 +415,18 @@ async function send() {
     if (editing.value) {
         sending.value = true
         try {
-            if (!feedApi.value.edit) return
-            replace(await feedApi.value.edit(editing.value.id, text.value))
-            editing.value = null
+            const api = feedApi.value
+            const removed = editRemoved.value.map((a) => a.id)
+            const added = pending.value.map((p) => p.file)
+            if (!text.value.trim() && !editKeep.value.length && !added.length) {
+                error.value = 'Повідомлення не може бути порожнім — якщо воно не потрібне, видаліть його.'
+                return
+            }
+            if (api.editFiles && (removed.length || added.length)) replace(await api.editFiles(editing.value.id, text.value, removed, added))
+            else if (api.edit) replace(await api.edit(editing.value.id, text.value))
+            else return
+            error.value = ''
+            endEdit()
             text.value = ''
             await nextTick()
             autosize()
@@ -493,7 +544,7 @@ function onKey(e: KeyboardEvent) {
     }
     // ↑ у порожньому полі — змінити своє останнє повідомлення (як у Telegram).
     if (e.key === 'ArrowUp' && !text.value && !editing.value && feedApi.value.edit) {
-        const mine = [...messages.value].reverse().find((m) => m.can?.edit && m.text)
+        const mine = [...messages.value].reverse().find((m) => m.can?.edit && !m.deleted)
         if (mine) {
             e.preventDefault()
             startEdit(mine)
@@ -545,7 +596,7 @@ function opened() {
     unreadFrom.value = props.task.readUpTo ?? null
     changedSince = props.task.now ?? null
     replyTo.value = null
-    editing.value = null
+    if (editing.value) endEdit()
     pinIndex.value = 0
     removing.value = new Set()
     scrollInitial()
@@ -630,12 +681,23 @@ defineExpose({ scrollDown, remove, removingFile })
         <div v-if="replyTo || editing" class="f-compose-ctx">
             <span class="ic">{{ editing ? '✎' : '↩' }}</span>
             <button type="button" class="body" @click="jump((editing ?? replyTo)!.id)">
-                <b>{{ editing ? 'Редагування' : 'Відповідь · ' + (replyTo!.author?.name ?? '') }}</b>
+                <b>{{ editing ? (editsFiles ? 'Редагування · текст і файли' : 'Редагування') : 'Відповідь · ' + (replyTo!.author?.name ?? '') }}</b>
                 <span>{{ (editing ?? replyTo)!.text || '📎 файл' }}</span>
             </button>
             <button type="button" class="x" aria-label="Скасувати" title="Скасувати (Esc)" @click="cancelCompose">✕</button>
         </div>
-        <div v-if="pending.length" class="t-pending">
+        <div v-if="pending.length || (editsFiles && editKeep.length)" class="t-pending">
+            <template v-if="editsFiles">
+                <div v-for="a in editKeep" :key="'k' + a.id" class="p" :title="a.name">
+                    <button type="button" class="x" :aria-label="'Прибрати ' + a.name" title="Прибрати з повідомлення" @click="unkeep(a.id)">✕</button>
+                    <img v-if="a.kind === 'image' && a.urls.thumb" :src="a.urls.thumb" alt="" />
+                    <template v-else>
+                        <span class="eb" :class="extClass(a)">{{ a.ext.toUpperCase().slice(0, 4) }}</span>
+                        <span class="n">{{ a.name }}</span>
+                        <span>{{ a.sizeLabel }}</span>
+                    </template>
+                </div>
+            </template>
             <div v-for="(p, i) in pending" :key="i" class="p" :title="p.file.name">
                 <button type="button" class="x" aria-label="Прибрати" @click="removePending(i)">✕</button>
                 <img v-if="p.url" :src="p.url" alt="" />
@@ -649,7 +711,7 @@ defineExpose({ scrollDown, remove, removingFile })
             </div>
         </div>
         <div class="t-composer-row">
-            <label v-if="!editing && task.can.attach !== false" class="t-btn ghost icon" title="Додати файли">
+            <label v-if="(!editing || editsFiles) && task.can.attach !== false" class="t-btn ghost icon" :title="editing ? 'Додати файли до повідомлення' : 'Додати файли'">
                 📎
                 <input type="file" multiple hidden @change="pick" />
             </label>

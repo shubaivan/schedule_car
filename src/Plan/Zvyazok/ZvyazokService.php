@@ -6,6 +6,7 @@ use App\Entity\TelegramUser;
 use App\Plan\Drive\DriveClientFactory;
 use App\Plan\Drive\SyncDriveFiles;
 use App\Plan\EventStore\PlanEventRecorder;
+use App\Plan\Files\Entity\RemovedFile;
 use App\Plan\Share\FileType;
 use App\Repository\TelegramUserRepository;
 use App\Tasks\Service\TaskPresenter;
@@ -447,36 +448,138 @@ final class ZvyazokService
         }
     }
 
-    /** @return array<string, mixed> */
-    public function edit(TelegramUser $me, int $messageId, string $body): array
+    /**
+     * Правка свого повідомлення: текст, прибрати файли, додати нові (до MAX_FILES разом).
+     * Попередній текст і що сталося з файлами — в історію («змінено» → попередні версії).
+     * Прибраний файл лишається у сховищі й на Диску, рядок — у plan_removed_file (аудит).
+     *
+     * @param list<int> $removeIds id файлів цього повідомлення, які прибрати
+     * @param UploadedFile[] $files нові файли
+     *
+     * @return array<string, mixed>
+     */
+    public function edit(TelegramUser $me, int $messageId, string $body, array $removeIds = [], array $files = []): array
     {
         $row = $this->ownMessage($me, $messageId);
-        $hasFiles = $this->db->fetchOne('SELECT 1 FROM plan_chat_attachment WHERE message_id = ? LIMIT 1', [$messageId]) !== false;
-        $body = self::cleanBody($body, $hasFiles);
+        $chatId = (int) $row['chat_id'];
+        $current = $this->db->fetchAllAssociative(
+            'SELECT id, original_name, mime, size, sha256, path, created_at FROM plan_chat_attachment WHERE message_id = ? ORDER BY id',
+            [$messageId],
+        );
+        $removeIds = array_values(array_unique(array_map('intval', $removeIds)));
+        $removing = array_values(array_filter($current, static fn (array $a) => in_array((int) $a['id'], $removeIds, true)));
 
-        if ($body !== $row['body']) {
-            $this->db->transactional(function () use ($messageId, $row, $body): void {
-                $this->db->executeStatement(
-                    'INSERT INTO plan_chat_message_edit (id, message_id, old_body, edited_at) VALUES (nextval(\'plan_chat_message_edit_id_seq\'), ?, ?, ?)',
-                    [$messageId, $row['body'], self::now()],
-                );
-                $this->db->executeStatement('UPDATE plan_chat_message SET body = ?, edited_at = ? WHERE id = ?', [$body, self::now(), $messageId]);
-                // Згадка, яку прибрали з тексту, — більше не згадка.
-                $kept = [];
-
-                foreach (json_decode((string) $row['mentions'], true) ?: [] as $id) {
-                    $user = $this->users->find((int) $id);
-
-                    if ($user !== null && str_contains($body, '@' . $user->shortName())) {
-                        $kept[] = (int) $id;
-                    }
-                }
-
-                $this->db->executeStatement('UPDATE plan_chat_message SET mentions = CAST(? AS jsonb) WHERE id = ?', [json_encode($kept), $messageId]);
-            });
+        if (count($removing) !== count($removeIds)) {
+            throw new ZvyazokException('Цього файла вже немає в повідомленні — оновіть сторінку.', 422);
         }
 
-        return $this->one($me, (int) $row['chat_id'], $messageId);
+        $left = count($current) - count($removing) + count($files);
+
+        if ($left > ZvyazokFiles::MAX_FILES) {
+            throw new ZvyazokException(sprintf('В одному повідомленні — до %d файлів.', ZvyazokFiles::MAX_FILES), 422);
+        }
+
+        if ($files !== [] && $this->files === null) {
+            throw new ZvyazokException('Файли тут не приймаються.', 422);
+        }
+
+        if (trim($body) === '' && $left === 0) {
+            throw new ZvyazokException('Повідомлення не може бути порожнім — якщо воно не потрібне, видаліть його.', 422);
+        }
+
+        $body = self::cleanBody($body, $left > 0);
+        $checked = array_map(static fn (UploadedFile $f) => [$f, ...ZvyazokFiles::check($f)], $files);
+        $textChanged = $body !== $row['body'];
+
+        if (! $textChanged && $removing === [] && $files === []) {
+            return $this->one($me, $chatId, $messageId);
+        }
+
+        $note = RemovedFile::note(
+            array_map(static fn (array $a) => (string) $a['original_name'], $removing),
+            array_map(static fn (UploadedFile $f) => (string) ($f->getClientOriginalName() ?: $f->getFilename()), $files),
+        );
+
+        /** @var list<array{id: int, path: string, image: bool}> $written */
+        $written = [];
+        /** @var list<array{kind: string, prepared: array<string, mixed>}> $ready */
+        $ready = [];
+
+        try {
+            foreach ($checked as [$file, $kind, $detected]) {
+                $ready[] = ['kind' => $kind, 'prepared' => $this->files?->prepare($file, $kind, $detected) ?? []];
+            }
+
+            $this->db->transactional(function () use ($me, $messageId, $chatId, $row, $body, $textChanged, $note, $removing, $ready, &$written): void {
+                $now = self::now();
+                $this->db->executeStatement(
+                    'INSERT INTO plan_chat_message_edit (id, message_id, old_body, files_note, edited_at) VALUES (nextval(\'plan_chat_message_edit_id_seq\'), ?, ?, ?, ?)',
+                    [$messageId, $row['body'], $note, $now],
+                );
+                $this->db->executeStatement('UPDATE plan_chat_message SET body = ?, edited_at = ? WHERE id = ?', [$body, $now, $messageId]);
+
+                if ($textChanged) {
+                    // Згадка, яку прибрали з тексту, — більше не згадка.
+                    $kept = [];
+
+                    foreach (json_decode((string) $row['mentions'], true) ?: [] as $id) {
+                        $user = $this->users->find((int) $id);
+
+                        if ($user !== null && str_contains($body, '@' . $user->shortName())) {
+                            $kept[] = (int) $id;
+                        }
+                    }
+
+                    $this->db->executeStatement('UPDATE plan_chat_message SET mentions = CAST(? AS jsonb) WHERE id = ?', [json_encode($kept), $messageId]);
+                }
+
+                foreach ($removing as $a) {
+                    $this->db->insert('plan_removed_file', [
+                        'id' => (int) $this->db->fetchOne("SELECT nextval('plan_removed_file_id_seq')"),
+                        'source' => RemovedFile::SOURCE_ZVYAZOK,
+                        'file_id' => (int) $a['id'],
+                        'message_id' => $messageId,
+                        'subject_id' => $chatId,
+                        'original_name' => (string) $a['original_name'],
+                        'mime' => (string) $a['mime'],
+                        'size' => (int) $a['size'],
+                        'sha256' => (string) $a['sha256'],
+                        'path' => (string) $a['path'],
+                        'uploaded_at' => (string) $a['created_at'],
+                        'removed_by_id' => $me->getId(),
+                        'removed_at' => $now,
+                    ]);
+                    $this->db->executeStatement('DELETE FROM share_link WHERE file_type = ? AND file_id = ?', [FileType::Zvyazok->value, (int) $a['id']]);
+                    $this->db->executeStatement('DELETE FROM plan_chat_attachment WHERE id = ?', [(int) $a['id']]);
+                }
+
+                foreach ($ready as $r) {
+                    $written[] = $this->storeFile($me, $chatId, $messageId, $r['prepared'], $r['kind']);
+                }
+            });
+        } catch (Throwable $e) {
+            foreach ($written as $w) {
+                $this->files?->discard($w['path'], $w['id']);
+            }
+
+            throw $e;
+        } finally {
+            foreach ($ready as $r) {
+                if (($r['prepared']['temp'] ?? false) === true) {
+                    @unlink((string) $r['prepared']['path']);
+                }
+            }
+        }
+
+        foreach ($written as $w) {
+            if ($w['image']) {
+                $this->files?->thumb($w['id'], $w['path']);
+            }
+        }
+
+        $this->toDrive(array_column($written, 'id'));
+
+        return $this->one($me, $chatId, $messageId);
     }
 
     /** Видалити для всіх — лише автор; текст ховаємо, рядок лишається (історія розмови). */
@@ -484,13 +587,12 @@ final class ZvyazokService
     {
         $this->ownMessage($me, $messageId);
         $this->db->transactional(function () use ($messageId): void {
+            // Рядок, текст і попередні версії лишаються в базі (аудит), людям — «Повідомлення видалено».
             $this->db->executeStatement('UPDATE plan_chat_message SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL', [self::now(), $messageId]);
-            // «Для всіх» — і текст, і його попередні версії.
-            $this->db->executeStatement('DELETE FROM plan_chat_message_edit WHERE message_id = ?', [$messageId]);
         });
     }
 
-    /** @return list<array{text: string, at: ?string}> попередні версії, від найстарішої */
+    /** @return list<array{text: string, files: ?string, at: ?string}> попередні версії, від найстарішої */
     public function history(TelegramUser $me, int $messageId): array
     {
         $row = $this->db->fetchAssociative('SELECT chat_id, deleted_at FROM plan_chat_message WHERE id = ?', [$messageId]);
@@ -507,8 +609,8 @@ final class ZvyazokService
         }
 
         return array_map(
-            static fn (array $r) => ['text' => (string) $r['old_body'], 'at' => self::iso($r['edited_at'])],
-            $this->db->fetchAllAssociative('SELECT old_body, edited_at FROM plan_chat_message_edit WHERE message_id = ? ORDER BY id', [$messageId]),
+            static fn (array $r) => ['text' => (string) $r['old_body'], 'files' => $r['files_note'] !== null ? (string) $r['files_note'] : null, 'at' => self::iso($r['edited_at'])],
+            $this->db->fetchAllAssociative('SELECT old_body, files_note, edited_at FROM plan_chat_message_edit WHERE message_id = ? ORDER BY id', [$messageId]),
         );
     }
 

@@ -14,6 +14,7 @@ import {
     shrinkPhoto,
     zvApi,
     ZV_ACCEPT,
+    ZV_BATCH_BYTES,
     ZV_MAX_BYTES,
     ZV_MAX_FILES,
     type ZvChat,
@@ -140,9 +141,13 @@ const text = ref('')
 const box = ref<HTMLTextAreaElement | null>(null)
 const replyTo = ref<ZvMessage | null>(null)
 const editing = ref<ZvMessage | null>(null)
+/** Правка: файли повідомлення, які лишаються (✕ — прибрати); нові — у pending. */
+const editKeep = ref<ZvFile[]>([])
+/** Файли нового повідомлення, прикріплені до початку правки, — повернуться після неї. */
+let stashed: Pending[] = []
 const sending = ref(false)
 const showMembers = ref(false)
-const history = ref<Record<number, { text: string; at: string | null }[]>>({})
+const history = ref<Record<number, { text: string; files?: string | null; at: string | null }[]>>({})
 const flash = ref<number | null>(null)
 const mentioned = ref<Map<string, number>>(new Map())
 
@@ -150,7 +155,7 @@ const mentioned = ref<Map<string, number>>(new Map())
 type Pending = { key: number; file: File; preview: string | null; busy: boolean }
 const pending = ref<Pending[]>([])
 // Прикріплені, але не відправлені файли — автооновлення сторінки їх не скине.
-useIdleReloadHold(() => pending.value.length > 0)
+useIdleReloadHold(() => pending.value.length > 0 || editing.value !== null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const dragging = ref(false)
 let pendingKey = 0
@@ -197,14 +202,14 @@ function pickFiles(e: Event) {
     input.value = ''
 }
 function onPaste(e: ClipboardEvent) {
-    if (e.clipboardData?.files.length && !editing.value) {
+    if (e.clipboardData?.files.length) {
         void addFiles(e.clipboardData.files)
         e.preventDefault()
     }
 }
 let dragDepth = 0
 function dragEnter(e: DragEvent) {
-    if (!chat.value || editing.value || !e.dataTransfer?.types.includes('Files')) return
+    if (!chat.value || !e.dataTransfer?.types.includes('Files')) return
     dragDepth++
     dragging.value = true
 }
@@ -215,7 +220,7 @@ function dragLeave() {
 function onDrop(e: DragEvent) {
     dragDepth = 0
     dragging.value = false
-    if (e.dataTransfer?.files.length && !editing.value) void addFiles(e.dataTransfer.files)
+    if (e.dataTransfer?.files.length) void addFiles(e.dataTransfer.files)
 }
 const images = (m: ZvMessage): ZvFile[] => m.files.filter((f) => f.kind === 'image' && f.thumbUrl)
 const documents = (m: ZvMessage): ZvFile[] => m.files.filter((f) => !(f.kind === 'image' && f.thumbUrl))
@@ -231,6 +236,9 @@ async function loadChat(id: number) {
     messages.value = []
     replyTo.value = null
     editing.value = null
+    editKeep.value = []
+    stashed.forEach((p) => p.preview && URL.revokeObjectURL(p.preview))
+    stashed = []
     showMembers.value = false
     history.value = {}
     chatError.value = ''
@@ -375,15 +383,20 @@ async function send() {
     const body = text.value.trim()
     const files = pending.value.map((p) => p.file)
     if (!chat.value || sending.value || pending.value.some((p) => p.busy)) return
-    if (!body && !(files.length && !editing.value)) return
+    if (!body && !files.length && !(editing.value && editKeep.value.length)) return
     sending.value = true
     try {
         if (editing.value) {
-            const saved = await zvApi.edit(editing.value.id, body)
+            const removed = editing.value.files.filter((f) => !editKeep.value.some((k) => k.id === f.id)).map((f) => f.id)
+            if (editKeep.value.length + files.length > ZV_MAX_FILES) throw new Error(`В одному повідомленні — до ${ZV_MAX_FILES} файлів.`)
+            if (files.reduce((n, f) => n + f.size, 0) > ZV_BATCH_BYTES) throw new Error('Нові файли завеликі для одного разу — додайте частину окремим повідомленням.')
+            const saved = removed.length || files.length ? await zvApi.editFiles(editing.value.id, body, removed, files) : await zvApi.edit(editing.value.id, body)
             messages.value = messages.value.map((m) => (m.id === saved.id ? saved : m))
             delete history.value[saved.id]
-            editing.value = null
+            endEdit()
             text.value = drafts.get(chat.value.id)
+            // Ліва колонка показує останнє повідомлення — правка видна там одразу.
+            void loadList()
         } else {
             const chatNow = chat.value
             const sent: ZvMessage[] = []
@@ -429,13 +442,21 @@ async function send() {
     }
 }
 function startReply(m: ZvMessage) {
-    editing.value = null
+    if (editing.value) {
+        if (chat.value) text.value = drafts.get(chat.value.id)
+        endEdit()
+    }
     replyTo.value = m
     box.value?.focus()
 }
 function startEdit(m: ZvMessage) {
+    if (!editing.value) {
+        stashed = pending.value
+        pending.value = []
+    } else clearPending()
     replyTo.value = null
     editing.value = m
+    editKeep.value = [...m.files]
     text.value = m.text
     nextTick(() => {
         box.value?.focus()
@@ -444,8 +465,19 @@ function startEdit(m: ZvMessage) {
 }
 function cancelCompose() {
     if (editing.value && chat.value) text.value = drafts.get(chat.value.id)
-    editing.value = null
+    if (editing.value) endEdit()
     replyTo.value = null
+}
+/** Правку закінчено чи скасовано: нові файли правки — геть, відкладені для нового повідомлення — назад. */
+function endEdit() {
+    clearPending()
+    pending.value = stashed
+    stashed = []
+    editing.value = null
+    editKeep.value = []
+}
+function unkeep(id: number) {
+    editKeep.value = editKeep.value.filter((f) => f.id !== id)
 }
 /** Без діалогів поверх сторінки: перший клік — «Видалити для всіх?», другий — видаляє. */
 const confirmDelete = ref<number | null>(null)
@@ -768,6 +800,7 @@ function onVisible() {
                                 <div v-for="(h, i) in history[m.id]" :key="i">
                                     <small>{{ time(h.at) }} — було:</small>
                                     {{ h.text }}
+                                    <small v-if="h.files" class="zv-history-files">📎 {{ h.files }}</small>
                                 </div>
                             </div>
                             <footer>
@@ -801,7 +834,7 @@ function onVisible() {
                     <div v-if="replyTo || editing" class="zv-compose-ctx">
                         <Icon :name="editing ? 'edit' : 'reply'" :size="15" />
                         <span>
-                            <b>{{ editing ? 'Зміна повідомлення' : replyTo?.author?.name }}</b>
+                            <b>{{ editing ? 'Зміна повідомлення · текст і файли' : replyTo?.author?.name }}</b>
                             {{ (editing ?? replyTo)?.text.slice(0, 120) }}
                         </span>
                         <button type="button" class="zv-x" aria-label="Скасувати" @click="cancelCompose"><Icon name="x" :size="15" /></button>
@@ -814,7 +847,20 @@ function onVisible() {
                         </li>
                     </ul>
                     <p v-if="chatError" class="t-error">{{ chatError }}</p>
-                    <ul v-if="pending.length" class="zv-pending" aria-label="Файли до відправки">
+                    <ul v-if="pending.length || (editing && editKeep.length)" class="zv-pending" aria-label="Файли до відправки">
+                        <template v-if="editing">
+                            <li v-for="f in editKeep" :key="'k' + f.id" data-testid="zv-keep">
+                                <img v-if="f.kind === 'image' && f.thumbUrl" :src="f.thumbUrl" alt="" />
+                                <span v-else class="zv-doc-ext">{{ fileIcon(f) }}</span>
+                                <span class="zv-pending-name">
+                                    {{ f.name }}
+                                    <small>{{ sizeLabel(f.size) }}</small>
+                                </span>
+                                <button type="button" class="zv-x" :aria-label="'Прибрати ' + f.name" title="Прибрати з повідомлення" @click="unkeep(f.id)">
+                                    <Icon name="x" :size="14" />
+                                </button>
+                            </li>
+                        </template>
                         <li v-for="p in pending" :key="p.key">
                             <img v-if="p.preview" :src="p.preview" alt="" />
                             <span v-else class="zv-doc-ext">{{ p.busy ? '…' : (p.file.name.split('.').pop() ?? '').toUpperCase().slice(0, 4) }}</span>
@@ -830,7 +876,6 @@ function onVisible() {
                         <button
                             type="button"
                             class="zv-clip"
-                            :disabled="!!editing"
                             title="Додати фото чи документ (до 20 МБ)"
                             aria-label="Додати файл"
                             data-testid="zv-attach"
@@ -855,12 +900,12 @@ function onVisible() {
                         <button
                             type="button"
                             class="zv-send"
-                            :disabled="(!text.trim() && !(pending.length && !editing)) || sending || pending.some((p) => p.busy)"
+                            :disabled="(!text.trim() && !pending.length && !(editing && editKeep.length)) || sending || pending.some((p) => p.busy)"
                             aria-label="Надіслати"
                             data-testid="zv-send"
                             @click="send"
                         >
-                            {{ sending && pending.length ? 'Надсилаємо…' : 'Надіслати' }}
+                            {{ sending && pending.length ? 'Надсилаємо…' : editing ? 'Зберегти' : 'Надіслати' }}
                         </button>
                     </div>
                 </footer>

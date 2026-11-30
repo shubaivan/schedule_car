@@ -246,4 +246,19 @@ class TaskMessage
 
         return $this;
     }
+
+    public function removeAttachment(TaskAttachment $attachment): self
+    {
+        $this->attachments->removeElement($attachment);
+
+        return $this;
+    }
+
+    /** Правка без зміни тексту (лише файли): позначка «змінено» й опитування побачить зміну. */
+    public function markEdited(): self
+    {
+        $this->editedAt = $this->changedAt = Task::now();
+
+        return $this;
+    }
 }

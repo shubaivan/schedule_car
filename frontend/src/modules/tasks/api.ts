@@ -341,6 +341,14 @@ export const tasksApi = {
         return upload<Message>(`/api/tasks/${id}/messages`, form)
     },
     editMessage: (id: number, messageId: number, text: string) => call<Message>(`/api/tasks/${id}/messages/${messageId}`, { method: 'PATCH', body: json({ text }) }),
+    /** Правка з файлами: remove — id файлів цього повідомлення, які прибрати; files — нові. */
+    editMessageFiles: (id: number, messageId: number, text: string, remove: number[], files: File[]) => {
+        const form = new FormData()
+        form.append('text', text)
+        remove.forEach((r) => form.append('remove[]', String(r)))
+        files.forEach((f) => form.append('files[]', f, f.name))
+        return upload<Message>(`/api/tasks/${id}/messages/${messageId}/edit`, form)
+    },
     pinMessage: (id: number, messageId: number, on: boolean) => call<Message>(`/api/tasks/${id}/messages/${messageId}/pin`, { method: 'POST', body: json({ on }) }),
     starMessage: (id: number, messageId: number, on: boolean) => call<Message>(`/api/tasks/${id}/messages/${messageId}/star`, { method: 'POST', body: json({ on }) }),
     favorite: (id: number, on: boolean) => call<{ favorite: boolean }>(`/api/tasks/${id}/favorite`, { method: 'POST', body: json({ on }) }),

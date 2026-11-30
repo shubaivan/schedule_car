@@ -10,6 +10,7 @@ use App\Plan\Event\CommentAdded;
 use App\Plan\Event\CommentDeleted;
 use App\Plan\Event\CommentEdited;
 use App\Plan\Event\FileAdded;
+use App\Plan\Event\FileRemoved;
 use App\Plan\Event\MemberAdded;
 use App\Plan\Event\MemberRemoved;
 use App\Plan\Event\StatusEvent;
@@ -18,6 +19,7 @@ use App\Plan\Event\SubjectDeleted;
 use App\Plan\Event\SubjectRestored;
 use App\Plan\Event\SubjectUpdated;
 use App\Plan\EventStore\PlanEventRecorder;
+use App\Plan\Files\Entity\RemovedFile;
 use App\Plan\Subject\SubjectRef;
 use App\Repository\TelegramUserRepository;
 use App\Supply\Entity\Department;
@@ -31,7 +33,9 @@ use App\Tasks\Exception\TaskException;
 use App\Tasks\Repository\TaskLabelRepository;
 use App\Tasks\Repository\TaskMessageRepository;
 use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -269,18 +273,7 @@ class TaskService
             throw new TaskException('Повідомлення задовге.');
         }
 
-        foreach ($files as $file) {
-            if (! $file->isValid()) {
-                throw new TaskException('Файл не завантажився: ' . $file->getErrorMessage());
-            }
-
-            if ($file->getSize() > AttachmentStorage::MAX_BYTES) {
-                throw new TaskException(sprintf('«%s» більший за 20 МБ.', $file->getClientOriginalName()));
-            }
-
-            // Тип за вмістом, до будь-якого запису: HTML/SVG/програми в задачу не потрапляють.
-            AttachmentStorage::assertAllowed((string) ($file->getClientOriginalName() ?: $file->getFilename()), $file->getPathname());
-        }
+        $this->checkUploads($files);
 
         $replyTo = null;
 
@@ -338,6 +331,26 @@ class TaskService
         return $message;
     }
 
+    /**
+     * Розмір і тип за вмістом — до будь-якого запису: HTML/SVG/програми в задачу не потрапляють.
+     *
+     * @param UploadedFile[] $files
+     */
+    private function checkUploads(array $files): void
+    {
+        foreach ($files as $file) {
+            if (! $file->isValid()) {
+                throw new TaskException('Файл не завантажився: ' . $file->getErrorMessage());
+            }
+
+            if ($file->getSize() > AttachmentStorage::MAX_BYTES) {
+                throw new TaskException(sprintf('«%s» більший за 20 МБ.', $file->getClientOriginalName()));
+            }
+
+            AttachmentStorage::assertAllowed((string) ($file->getClientOriginalName() ?: $file->getFilename()), $file->getPathname());
+        }
+    }
+
     /** Файл із диска (для демо-даних і тестів) — той самий шлях, що й завантаження. */
     public function attach(TaskMessage $message, ?TelegramUser $by, string $path, string $name, string $mime): TaskAttachment
     {
@@ -383,8 +396,16 @@ class TaskService
         $this->logger->info('Task message deleted', ['task' => $message->getTask()->getId(), 'message' => $message->getId(), 'by' => $user->getId()]);
     }
 
-    /** Правка свого коментаря: старий текст — в історію, у стрічці позначка «змінено». */
-    public function editMessage(TaskMessage $message, TelegramUser $user, string $text): TaskMessage
+    /**
+     * Правка свого коментаря: текст, прибрати файли, додати нові. Старий текст і що сталося
+     * з файлами — в історію правок; у стрічці позначка «змінено». Прибраний файл не зникає
+     * безслідно: рядок — у plan_removed_file (хто, коли, що), сам файл лишається у сховищі
+     * (і на Диску), прибираються лише превʼю. Колегам у Telegram правка не надсилається.
+     *
+     * @param list<int> $removeIds id вкладень цього повідомлення, які прибрати
+     * @param UploadedFile[] $files нові файли до цього повідомлення
+     */
+    public function editMessage(TaskMessage $message, TelegramUser $user, string $text, array $removeIds = [], array $files = []): TaskMessage
     {
         if (! $this->policy->canEditMessage($user, $message)) {
             throw new TaskException('Змінити можна лише своє повідомлення.');
@@ -392,24 +413,100 @@ class TaskService
 
         $text = trim($text);
 
-        if ($text === '' && $message->getAttachments()->isEmpty()) {
-            throw new TaskException('Повідомлення не може бути порожнім.');
-        }
-
         if (mb_strlen($text) > 10000) {
             throw new TaskException('Повідомлення задовге.');
         }
 
-        if ($text === $message->getText()) {
+        $this->checkUploads($files);
+        $removeIds = array_values(array_unique(array_map('intval', $removeIds)));
+        /** @var list<TaskAttachment> $removing */
+        $removing = array_values(array_filter($message->getAttachments()->toArray(), static fn (TaskAttachment $a) => in_array((int) $a->getId(), $removeIds, true)));
+
+        if (count($removing) !== count($removeIds)) {
+            throw new TaskException('Цього файла вже немає в повідомленні — оновіть сторінку.');
+        }
+
+        if ($text === '' && $message->getAttachments()->count() - count($removing) + count($files) === 0) {
+            throw new TaskException('Повідомлення не може бути порожнім — якщо воно не потрібне, видаліть його.');
+        }
+
+        $textChanged = $text !== $message->getText();
+
+        if (! $textChanged && $removing === [] && $files === []) {
             return $message;
         }
 
-        $this->em->persist(new TaskMessageEdit($message, $user, $message->getText()));
-        $message->edit($text);
-        $this->events->transactional(function () use ($message, $user, $text): void {
+        $removedInfo = array_map(static fn (TaskAttachment $a) => ['id' => (int) $a->getId(), 'name' => $a->getOriginalName(), 'path' => $a->getPath()], $removing);
+        $note = RemovedFile::note(array_column($removedInfo, 'name'), array_map(static fn (UploadedFile $f) => (string) ($f->getClientOriginalName() ?: $f->getFilename()), $files));
+        $this->em->persist(new TaskMessageEdit($message, $user, $message->getText(), $note));
+        $textChanged ? $message->edit($text) : $message->markEdited();
+        $task = $message->getTask();
+
+        $this->events->transactional(function () use ($message, $user, $text, $textChanged, $removing, $removedInfo, $files, $task): void {
+            foreach ($removing as $a) {
+                $this->em->persist(new RemovedFile(
+                    RemovedFile::SOURCE_TASK,
+                    (int) $a->getId(),
+                    (int) $message->getId(),
+                    (int) $task->getId(),
+                    $a->getOriginalName(),
+                    $a->getMime(),
+                    $a->getSize(),
+                    $a->getSha256(),
+                    $a->getPath(),
+                    DateTimeImmutable::createFromMutable($a->getCreatedAt()),
+                    $user->getId(),
+                ));
+                $message->removeAttachment($a);
+                $this->em->remove($a);
+            }
+
+            if ($removedInfo !== []) {
+                // Посилання «Поділитися» на прибраний файл більше не відкриваються.
+                $this->em->getConnection()->executeStatement(
+                    "DELETE FROM share_link WHERE file_type = 'task' AND file_id IN (:ids)",
+                    ['ids' => array_column($removedInfo, 'id')],
+                    ['ids' => ArrayParameterType::INTEGER],
+                );
+            }
+
             $this->em->flush();
-            $this->events->record(new CommentEdited(SubjectRef::task((int) $message->getTask()->getId()), $user->getId(), refId: (int) $message->getId(), excerpt: mb_substr($text, 0, 200)));
+            $added = [];
+
+            foreach ($files as $file) {
+                $added[] = $this->attach($message, $user, $file->getPathname(), (string) ($file->getClientOriginalName() ?: $file->getFilename()), (string) ($file->getMimeType() ?: $file->getClientMimeType()));
+            }
+
+            $ref = SubjectRef::task((int) $task->getId());
+
+            if ($textChanged) {
+                $this->events->record(new CommentEdited($ref, $user->getId(), refId: (int) $message->getId(), excerpt: mb_substr($text, 0, 200)));
+            }
+
+            if ($removedInfo !== []) {
+                $this->events->record(new FileRemoved($ref, $user->getId(), names: array_column($removedInfo, 'name'), fileIds: array_column($removedInfo, 'id')));
+            }
+
+            if ($added !== []) {
+                $this->events->record(new FileAdded(
+                    $ref,
+                    $user->getId(),
+                    fileIds: array_map(static fn (TaskAttachment $a) => (int) $a->getId(), $added),
+                    names: array_map(static fn (TaskAttachment $a) => $a->getOriginalName(), $added),
+                    refId: $message->getId(),
+                    notify: false,
+                ));
+            }
         });
+
+        // Превʼю прибраних — після коміту; оригінал лишається (див. plan_removed_file).
+        foreach ($removedInfo as $r) {
+            $this->storage->removeFiles($r['id'], '');
+        }
+
+        if ($removedInfo !== []) {
+            $this->logger->info('Task message files removed', ['task' => $task->getId(), 'message' => $message->getId(), 'files' => array_column($removedInfo, 'id'), 'by' => $user->getId()]);
+        }
 
         return $message;
     }

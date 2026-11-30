@@ -177,6 +177,20 @@ final class ZvyazokApiController extends AbstractController
         return $this->run($request, fn (TelegramUser $me, array $data) => $this->service->edit($me, $id, (string) ($data['text'] ?? '')), write: true);
     }
 
+    /** Правка з файлами (multipart): text, remove[] — id файлів, які прибрати, files[] — нові. */
+    #[Route('/messages/{id}/edit', name: 'api_plan_zv_edit_files', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function editWithFiles(Request $request, int $id): JsonResponse
+    {
+        return $this->run($request, function (TelegramUser $me) use ($request, $id): array {
+            $files = array_values(array_filter(
+                (array) ($request->files->all()['files'] ?? []),
+                static fn (mixed $f) => $f instanceof UploadedFile,
+            ));
+
+            return $this->service->edit($me, $id, (string) $request->request->get('text', ''), self::ids($request->request->all()['remove'] ?? []), $files);
+        }, multipart: true);
+    }
+
     #[Route('/messages/{id}', name: 'api_plan_zv_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
     public function delete(Request $request, int $id): JsonResponse
     {

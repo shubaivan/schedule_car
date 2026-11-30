@@ -36,6 +36,8 @@ export interface FeedApi {
     /** Нове повідомлення (й файли). Повертає те, що з'явилось у стрічці. */
     post(text: string, files: File[], mentions: number[], replyTo?: number | null): Promise<Message[]>
     edit?(messageId: number, text: string): Promise<Message>
+    /** Правка разом із файлами: прибрати (id) і додати нові. Немає — у правці лише текст. */
+    editFiles?(messageId: number, text: string, remove: number[], files: File[]): Promise<Message>
     pin?(messageId: number, on: boolean): Promise<Message>
     star?(messageId: number, on: boolean): Promise<Message>
     /** Видалити. null — повідомлення зникає зі стрічки зовсім (документ заявки). */
@@ -60,6 +62,7 @@ export function taskFeed(id: number): FeedApi {
         confirmRead: (upTo) => tasksApi.markRead(id, upTo),
         post: async (text, files, mentions, replyTo) => [await tasksApi.post(id, text, files, mentions, replyTo)],
         edit: (messageId, text) => tasksApi.editMessage(id, messageId, text),
+        editFiles: (messageId, text, remove, files) => tasksApi.editMessageFiles(id, messageId, text, remove, files),
         pin: (messageId, on) => tasksApi.pinMessage(id, messageId, on),
         star: (messageId, on) => tasksApi.starMessage(id, messageId, on),
         // keepalive: запит доживе, навіть якщо людина закриває вкладку під час «Скасувати».

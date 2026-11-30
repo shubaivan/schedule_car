@@ -207,7 +207,7 @@ class TaskPresenter
             'createdAt' => $this->date($message->getCreatedAt()),
             'deleted' => $deleted,
             'mine' => $message->getAuthor()?->getId() === $viewer->getId(),
-            'attachments' => $deleted ? [] : array_map($this->attachment(...), $message->getAttachments()->toArray()),
+            'attachments' => $deleted ? [] : array_values(array_map($this->attachment(...), $message->getAttachments()->toArray())),
             'replyTo' => $reply === null || $deleted ? null : [
                 'id' => $reply->getId(),
                 'author' => $reply->getAuthor()?->shortName(),

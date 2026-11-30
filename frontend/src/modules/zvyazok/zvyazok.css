@@ -816,3 +816,9 @@
     opacity: 0.4;
     cursor: default;
 }
+
+/* Правка з файлами: що сталося з файлами в попередній версії. */
+.zv-history-files {
+    display: block;
+    font-style: italic;
+}

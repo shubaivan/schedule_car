@@ -242,6 +242,61 @@ class ZvyazokFilesTest extends WebTestCase
         }
     }
 
+    /** Олександр 30.11: автор правит своє — текст, прибрати файл, додати новий; чужий — ні. */
+    public function testAuthorEditsFilesOfOwnMessageWithHistory(): void
+    {
+        $ann = $this->user('Анна');
+        $bob = $this->user('Борис');
+        $this->client->loginUser($ann);
+        $chat = $this->json('POST', '/api/plan/zvyazok/chats', ['kind' => 'group', 'title' => 'Цех', 'memberIds' => [$bob->getId()]]);
+        $msg = $this->upload($chat['id'], 'Креслення', [new UploadedFile($this->pdf(), 'старе.pdf', 'application/pdf', null, true)]);
+        $old = $msg['files'][0];
+        $path = (string) $this->db->fetchOne('SELECT path FROM plan_chat_attachment WHERE id = ?', [$old['id']]);
+        $edit = '/api/plan/zvyazok/messages/' . $msg['id'] . '/edit';
+        $headers = ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'];
+
+        // Чуже — ні.
+        $this->client->loginUser($bob);
+        $this->client->request('POST', $edit, ['text' => 'x', 'remove' => [$old['id']]], [], $headers);
+        self::assertResponseStatusCodeSame(403);
+
+        // Заміна файла + новий текст.
+        $this->client->loginUser($ann);
+        $this->client->request('POST', $edit, ['text' => 'Креслення v2', 'remove' => [$old['id']]], ['files' => [new UploadedFile($this->pdf(), 'нове.pdf', 'application/pdf', null, true)]], $headers);
+        self::assertResponseIsSuccessful();
+        $out = json_decode((string) $this->client->getResponse()->getContent(), true);
+        self::assertSame('Креслення v2', $out['text']);
+        self::assertTrue($out['edited']);
+        self::assertSame(['нове.pdf'], array_column($out['files'], 'name'));
+        self::assertFalse($this->db->fetchOne('SELECT 1 FROM plan_chat_attachment WHERE id = ?', [$old['id']]));
+        self::assertSame($path, $this->db->fetchOne("SELECT path FROM plan_removed_file WHERE source = 'zvyazok' AND file_id = ?", [$old['id']]));
+
+        // Учасник бачить попередню версію з тим, що сталося з файлами.
+        $this->client->loginUser($bob);
+        $history = $this->json('GET', '/api/plan/zvyazok/messages/' . $msg['id'] . '/history')['items'];
+        self::assertSame('Креслення', $history[0]['text']);
+        self::assertSame('Прибрано: старе.pdf. Додано: нове.pdf', $history[0]['files']);
+        $this->client->request('GET', '/api/plan/zvyazok/files/' . $old['id'] . '/download');
+        self::assertResponseStatusCodeSame(404);
+
+        // Без тексту й без файлів не лишається; забагато файлів — ні.
+        $this->client->loginUser($ann);
+        $this->client->request('POST', $edit, ['text' => '', 'remove' => [$out['files'][0]['id']]], [], $headers);
+        self::assertResponseStatusCodeSame(422);
+        $many = [];
+        for ($i = 0; $i < 10; ++$i) {
+            $many[] = new UploadedFile($this->pdf(), "f$i.pdf", 'application/pdf', null, true);
+        }
+        $this->client->request('POST', $edit, ['text' => 'x'], ['files' => $many], $headers);
+        self::assertResponseStatusCodeSame(422);
+
+        // Видалення — мʼяке: історія лишається в базі, людям не показується.
+        $this->json('DELETE', '/api/plan/zvyazok/messages/' . $msg['id']);
+        self::assertResponseIsSuccessful();
+        self::assertSame(1, (int) $this->db->fetchOne('SELECT count(*) FROM plan_chat_message_edit WHERE message_id = ?', [$msg['id']]));
+        self::assertSame([], $this->json('GET', '/api/plan/zvyazok/messages/' . $msg['id'] . '/history')['items']);
+    }
+
     public function testExifOrientationsOnRealImage(): void
     {
         // Полотно 3×2 з різними кольорами в кутах; після виправлення орієнтації 5..8 — 2×3.

@@ -27,8 +27,13 @@ class ChatMessageEdit
     #[ORM\Column(name: 'edited_at', type: Types::DATETIME_IMMUTABLE)]
     private DateTimeImmutable $editedAt;
 
-    public function __construct(ChatMessage $message, string $oldBody)
+    /** Що сталося з файлами в цій правці: «Прибрано: …. Додано: …» (NULL — лише текст). */
+    #[ORM\Column(name: 'files_note', type: Types::TEXT, nullable: true)]
+    private ?string $filesNote = null;
+
+    public function __construct(ChatMessage $message, string $oldBody, ?string $filesNote = null)
     {
+        $this->filesNote = $filesNote;
         $this->message = $message;
         $this->oldBody = $oldBody;
         $this->editedAt = new DateTimeImmutable();

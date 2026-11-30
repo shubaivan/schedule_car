@@ -160,8 +160,16 @@ export const zvApi = {
     },
     read: (id: number, messageId: number) => write<{ lastReadId: number }>(`${BASE}/chats/${id}/read`, 'POST', { messageId }),
     edit: (messageId: number, text: string) => write<ZvMessage>(`${BASE}/messages/${messageId}`, 'PATCH', { text }),
+    /** Правка з файлами: remove — id файлів цього повідомлення, які прибрати; files — нові. */
+    editFiles: (messageId: number, text: string, remove: number[], files: File[]) => {
+        const form = new FormData()
+        form.append('text', text)
+        remove.forEach((r) => form.append('remove[]', String(r)))
+        files.forEach((f) => form.append('files[]', f, f.name))
+        return upload(`${BASE}/messages/${messageId}/edit`, form)
+    },
     remove: (messageId: number) => write<{ deleted: boolean }>(`${BASE}/messages/${messageId}`, 'DELETE'),
-    history: (messageId: number) => call<{ items: { text: string; at: string | null }[] }>(`${BASE}/messages/${messageId}/history`),
+    history: (messageId: number) => call<{ items: { text: string; files?: string | null; at: string | null }[] }>(`${BASE}/messages/${messageId}/history`),
 }
 
 /**

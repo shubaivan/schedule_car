@@ -35,12 +35,22 @@ class TaskMessageEdit
     #[ORM\Column(name: 'edited_at', type: Types::DATETIME_MUTABLE)]
     private DateTime $editedAt;
 
-    public function __construct(TaskMessage $message, ?TelegramUser $editor, string $oldText)
+    /** Що сталося з файлами в цій правці: «Прибрано: …; Додано: …» (NULL — лише текст). */
+    #[ORM\Column(name: 'files_note', type: Types::TEXT, nullable: true)]
+    private ?string $filesNote = null;
+
+    public function __construct(TaskMessage $message, ?TelegramUser $editor, string $oldText, ?string $filesNote = null)
     {
         $this->message = $message;
         $this->editor = $editor;
         $this->oldText = $oldText;
+        $this->filesNote = $filesNote;
         $this->editedAt = Task::now();
+    }
+
+    public function getFilesNote(): ?string
+    {
+        return $this->filesNote;
     }
 
     public function getId(): ?int

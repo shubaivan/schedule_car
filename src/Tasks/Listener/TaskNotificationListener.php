@@ -55,7 +55,9 @@ final class TaskNotificationListener implements PlanEventConsumer
             $event instanceof SubjectCreated => $this->notifier->created($task),
             $event instanceof MemberAdded => $this->added($event, $task),
             $event instanceof StatusEvent => $this->status($event, $task),
-            $event instanceof CommentAdded, $event instanceof FileAdded => $this->message($event),
+            $event instanceof CommentAdded => $this->message($event),
+            // notify=false — файли додано правкою свого повідомлення: колегам у Telegram не дублюємо.
+            $event instanceof FileAdded => $event->notify ? $this->message($event) : null,
             default => null,
         });
     }
