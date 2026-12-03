@@ -18,6 +18,7 @@ import { useSession } from '../../app/store'
 import { closeLayer, openLayer } from '../../plan/layers'
 import { takeFlash } from '../../plan/flash'
 import { notify, undoable } from '../../plan/undo'
+import { useFileDrop } from '../../plan/fileDrop'
 
 /** embedded — права половина розділеного екрана (кнопка «закрити» замість «← Дошка»). */
 const props = defineProps<{ id: string; embedded?: boolean }>()
@@ -38,6 +39,15 @@ const moving = ref(false)
 /** Права панель (деталі, учасники, файли), коли їй не вистачає місця поруч із чатом. */
 const sideOpen = ref(false)
 const chatRef = ref<InstanceType<typeof TaskChat> | null>(null)
+/** Файли можна кинути на будь-яке місце картки — у чат, деталі чи список файлів: вони стають у повідомлення. */
+const cardDrop = useFileDrop(
+    (files) => {
+        tab.value = 'chat'
+        chatRef.value?.dropFiles(files)
+    },
+    () => !!chatRef.value?.canDrop(),
+)
+const cardDragging = cardDrop.dragging
 
 const files = computed(() => task.value?.files ?? [])
 
@@ -179,7 +189,16 @@ onMounted(load)
         </div>
         <div v-else-if="!task" class="t-empty">{{ error || 'Завантаження…' }}</div>
 
-        <div v-else class="t-task" :class="{ 'side-tab': tab !== 'chat' }">
+        <div
+            v-else
+            class="t-task"
+            :class="{ 'side-tab': tab !== 'chat' }"
+            @dragenter="cardDrop.onDragEnter"
+            @dragover="cardDrop.onDragOver"
+            @dragleave="cardDrop.onDragLeave"
+            @drop="cardDrop.onDrop"
+        >
+            <div v-if="cardDragging" class="t-drop t-drop-card">Відпустіть, щоб додати файли в повідомлення</div>
             <section v-sticky-head class="t-task-main">
                 <TaskHeader
                     :task="task"
@@ -205,7 +224,7 @@ onMounted(load)
                     <button type="button" :class="{ on: tab === 'files' }" @click="tab = 'files'">📎 Файли · {{ files.length }}</button>
                 </div>
 
-                <TaskChat :key="task.id" ref="chatRef" :task="task" :meta="meta" :hidden="tab !== 'chat'" @open="openFile" @reload="reload" />
+                <TaskChat :key="task.id" ref="chatRef" :drop-zone="false" :task="task" :meta="meta" :hidden="tab !== 'chat'" @open="openFile" @reload="reload" />
             </section>
 
             <aside class="t-side" :class="{ 'hide-mobile': tab === 'chat', open: sideOpen }">

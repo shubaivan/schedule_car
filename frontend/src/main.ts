@@ -5,6 +5,7 @@ import { router } from './app/router'
 import { installStaleChunkRecovery } from './app/staleChunks'
 import { installIdleReload } from './app/idleReload'
 import { installAttention } from './app/attention'
+import { installFileDropGuard } from './plan/fileDrop'
 import './shared/styles.css'
 import { applyTheme } from './modules/tasks/shell/theme'
 
@@ -16,6 +17,9 @@ installStaleChunkRecovery(router)
 
 // Чи людина біля екрана (для «прочитано») — до першого запиту задачі.
 installAttention()
+
+// Файл, кинутий повз зону для файлів, не відкривається замість «Плану» (див. fileDrop.ts).
+installFileDropGuard()
 
 createApp(App).use(createPinia()).use(router).mount('#app')
 

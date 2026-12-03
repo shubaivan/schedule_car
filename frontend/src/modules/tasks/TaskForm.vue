@@ -2,6 +2,7 @@
 import { useIdleReloadHold } from '../../app/idleReload'
 import PersonName from '../../plan/PersonName.vue'
 import { autogrow } from '../../plan/autogrow'
+import { useFileDrop } from '../../plan/fileDrop'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import Avatar from './Avatar.vue'
 import PeoplePicker from './PeoplePicker.vue'
@@ -178,6 +179,18 @@ function pick(e: Event) {
     input.value = ''
     more.value = true
 }
+/** Нова задача: файли можна просто перетягнути на форму — вони стануть першим повідомленням. */
+const formDrop = useFileDrop(
+    (dropped) => {
+        files.value = [...files.value, ...dropped]
+        more.value = true
+    },
+    () => !props.task,
+)
+const formDragging = formDrop.dragging
+function unpick(i: number) {
+    files.value = files.value.filter((_, k) => k !== i)
+}
 
 async function save(go: boolean) {
     if (busy.value) return
@@ -243,7 +256,17 @@ onMounted(async () => {
 </script>
 
 <template>
-    <form class="t-formcard p-form p-form-page" aria-labelledby="p-form-title" @submit.prevent="save(!task)" @keydown="onKey">
+    <form
+        class="t-formcard p-form p-form-page"
+        aria-labelledby="p-form-title"
+        @submit.prevent="save(!task)"
+        @keydown="onKey"
+        @dragenter="formDrop.onDragEnter"
+        @dragover="formDrop.onDragOver"
+        @dragleave="formDrop.onDragLeave"
+        @drop="formDrop.onDrop"
+    >
+        <div v-if="formDragging" class="t-drop t-drop-card">Відпустіть, щоб додати файли до задачі</div>
         <header>
             <button type="button" class="p-icon-btn p-form-back" aria-label="Назад" title="Назад (Esc)" @click="emit('close')"><Icon name="back" /></button>
             <h2 id="p-form-title">{{ task ? 'Редагувати задачу' : 'Нова задача' }}</h2>
@@ -354,7 +377,13 @@ onMounted(async () => {
                         Додати файли
                         <input type="file" multiple hidden @change="pick" />
                     </label>
-                    <div v-if="files.length" class="t-hint">{{ files.map((f) => f.name).join(', ') }}</div>
+                    <ul v-if="files.length" class="p-form-files" aria-label="Файли до задачі">
+                        <li v-for="(f, i) in files" :key="i + f.name">
+                            <span class="n" :title="f.name">{{ f.name }}</span>
+                            <button type="button" class="p-link" :aria-label="'Прибрати ' + f.name" title="Прибрати" @click="unpick(i)">✕</button>
+                        </li>
+                    </ul>
+                    <div v-else class="t-hint">Або перетягніть файли сюди, на форму.</div>
                 </div>
             </template>
         </div>

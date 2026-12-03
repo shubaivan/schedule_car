@@ -23,6 +23,7 @@ import {
     type ZvMember,
     type ZvMessage,
 } from './api'
+import { useFileDrop } from '../../plan/fileDrop'
 import './zvyazok.css'
 
 /**
@@ -157,7 +158,6 @@ const pending = ref<Pending[]>([])
 // Прикріплені, але не відправлені файли — автооновлення сторінки їх не скине.
 useIdleReloadHold(() => pending.value.length > 0 || editing.value !== null)
 const fileInput = ref<HTMLInputElement | null>(null)
-const dragging = ref(false)
 let pendingKey = 0
 const sizeLabel = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1).replace('.0', '') + ' МБ' : Math.max(1, Math.round(n / 1024)) + ' КБ')
 function clearPending() {
@@ -207,21 +207,15 @@ function onPaste(e: ClipboardEvent) {
         e.preventDefault()
     }
 }
-let dragDepth = 0
-function dragEnter(e: DragEvent) {
-    if (!chat.value || !e.dataTransfer?.types.includes('Files')) return
-    dragDepth++
-    dragging.value = true
-}
-function dragLeave() {
-    dragDepth = Math.max(0, dragDepth - 1)
-    if (!dragDepth) dragging.value = false
-}
-function onDrop(e: DragEvent) {
-    dragDepth = 0
-    dragging.value = false
-    if (e.dataTransfer?.files.length) void addFiles(e.dataTransfer.files)
-}
+/** Файли, кинуті на розмову, — у нове повідомлення або в правку свого (вона теж приймає файли). */
+const chatDrop = useFileDrop(
+    (files) => {
+        void addFiles(files)
+        void nextTick(() => box.value?.focus())
+    },
+    () => !!chat.value,
+)
+const chatDragging = chatDrop.dragging
 const images = (m: ZvMessage): ZvFile[] => m.files.filter((f) => f.kind === 'image' && f.thumbUrl)
 const documents = (m: ZvMessage): ZvFile[] => m.files.filter((f) => !(f.kind === 'image' && f.thumbUrl))
 const fileIcon = (f: ZvFile) => (f.kind === 'pdf' ? 'PDF' : (f.name.split('.').pop() ?? 'файл').toUpperCase().slice(0, 4))
@@ -690,8 +684,8 @@ function onVisible() {
             </ul>
         </aside>
 
-        <section class="zv-chat" aria-label="Розмова" @dragenter.prevent="dragEnter" @dragover.prevent @dragleave="dragLeave" @drop.prevent="onDrop">
-            <div v-if="dragging" class="zv-drop">Відпустіть, щоб додати файли</div>
+        <section class="zv-chat" aria-label="Розмова" @dragenter="chatDrop.onDragEnter" @dragover="chatDrop.onDragOver" @dragleave="chatDrop.onDragLeave" @drop="chatDrop.onDrop">
+            <div v-if="chatDragging" class="zv-drop">Відпустіть, щоб додати файли</div>
             <div v-if="!chatId" class="zv-placeholder">
                 <Icon name="chat" :size="40" />
                 <p>Оберіть чат ліворуч або почніть новий.</p>
@@ -876,7 +870,7 @@ function onVisible() {
                         <button
                             type="button"
                             class="zv-clip"
-                            title="Додати фото чи документ (до 20 МБ)"
+                            title="Додати фото чи документ (до 20 МБ) — або перетягніть їх у розмову"
                             aria-label="Додати файл"
                             data-testid="zv-attach"
                             @click="fileInput?.click()"

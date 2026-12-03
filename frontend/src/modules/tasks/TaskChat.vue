@@ -15,6 +15,7 @@ import { taskFeed, type FeedApi, type FeedSubject } from './feedApi'
 import { useSession } from '../../app/store'
 import { flushUndo, undoable } from '../../plan/undo'
 import { useLiveRefresh } from '../../plan/live'
+import { useFileDrop } from '../../plan/fileDrop'
 import './feed.css'
 
 /**
@@ -25,7 +26,12 @@ import './feed.css'
  * Той самий чат малює й заявку: api — адаптер стрічки (taskFeed / supplyFeed),
  * task — будь-що з полями FeedSubject. Видалення — з тостом «Скасувати», без вікна підтвердження.
  */
-const props = defineProps<{ task: FeedSubject; meta: TasksMeta | null; hidden?: boolean; api?: FeedApi }>()
+/** dropZone = false — файли кидають на всю картку задачі/заявки (батько викликає dropFiles), а не лише на стрічку. */
+const props = withDefaults(defineProps<{ task: FeedSubject; meta: TasksMeta | null; hidden?: boolean; api?: FeedApi; dropZone?: boolean }>(), {
+    hidden: false,
+    api: undefined,
+    dropZone: true,
+})
 const emit = defineEmits<{ open: [fileId: number]; reload: [] }>()
 
 const session = useSession()
@@ -41,7 +47,6 @@ const pending = ref<{ file: File; url: string | null }[]>([])
 useIdleReloadHold(() => pending.value.length > 0 || editing.value !== null)
 const mentions = ref<number[]>([])
 const sending = ref(false)
-const dragging = ref(false)
 const box = ref<HTMLTextAreaElement | null>(null)
 const mentionQuery = ref<string | null>(null)
 const mentionIndex = ref(0)
@@ -393,21 +398,15 @@ function onPaste(e: ClipboardEvent) {
         e.preventDefault()
     }
 }
-let dragDepth = 0
-function dragEnter(e: DragEvent) {
-    if (!canAttach.value || !e.dataTransfer?.types.includes('Files')) return
-    dragDepth++
-    dragging.value = true
+/** Файли перетягнули (сюди чи на картку): у нове повідомлення або в правку, якщо вона приймає файли. */
+const canDrop = () => canAttach.value && (!editing.value || editsFiles.value)
+function dropFiles(files: File[]) {
+    if (!canDrop()) return
+    addFiles(files)
+    void nextTick(() => box.value?.focus())
 }
-function dragLeave() {
-    dragDepth = Math.max(0, dragDepth - 1)
-    if (!dragDepth) dragging.value = false
-}
-function drop(e: DragEvent) {
-    dragDepth = 0
-    dragging.value = false
-    if (e.dataTransfer?.files.length && (!editing.value || editsFiles.value)) addFiles(e.dataTransfer.files)
-}
+const fileDrop = useFileDrop(dropFiles, () => props.dropZone && canDrop())
+const dragging = fileDrop.dragging
 
 async function send() {
     if (sending.value) return
@@ -625,7 +624,7 @@ onBeforeUnmount(() => {
 /** Чи документ зараз «видалено на екрані» (чекає таймера тосту) — щоб панель документів теж його сховала. */
 const removingFile = (fileId: number) => props.task.messages.some((m) => removing.value.has(m.id) && m.attachments.some((a) => a.id === fileId))
 
-defineExpose({ scrollDown, remove, removingFile })
+defineExpose({ scrollDown, remove, removingFile, dropFiles, canDrop })
 </script>
 
 <template>
@@ -643,7 +642,15 @@ defineExpose({ scrollDown, remove, removingFile })
         </span>
     </button>
 
-    <div ref="chat" class="t-chat" :class="{ 't-main-hide-mobile': hidden }" @dragenter.prevent="dragEnter" @dragover.prevent @dragleave="dragLeave" @drop.prevent="drop">
+    <div
+        ref="chat"
+        class="t-chat"
+        :class="{ 't-main-hide-mobile': hidden }"
+        @dragenter="fileDrop.onDragEnter"
+        @dragover="fileDrop.onDragOver"
+        @dragleave="fileDrop.onDragLeave"
+        @drop="fileDrop.onDrop"
+    >
         <div v-if="dragging" class="t-drop">Відпустіть, щоб додати файли</div>
         <template v-for="row in feed" :key="row.key">
             <div v-if="row.type === 'day'" class="t-day">{{ row.label }}</div>
@@ -715,7 +722,11 @@ defineExpose({ scrollDown, remove, removingFile })
             </div>
         </div>
         <div class="t-composer-row">
-            <label v-if="(!editing || editsFiles) && task.can.attach !== false" class="t-btn ghost icon" :title="editing ? 'Додати файли до повідомлення' : 'Додати файли'">
+            <label
+                v-if="(!editing || editsFiles) && task.can.attach !== false"
+                class="t-btn ghost icon"
+                :title="editing ? 'Додати файли до повідомлення — або перетягніть їх сюди' : 'Додати файли — або перетягніть їх сюди'"
+            >
                 📎
                 <input type="file" multiple hidden @change="pick" />
             </label>
