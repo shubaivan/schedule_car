@@ -58,6 +58,8 @@ export function useFileDrop(accept: (files: File[]) => void, enabled: () => bool
 export function installFileDropGuard(): void {
     const guard = (e: DragEvent) => {
         if (e.defaultPrevented || !hasFiles(e)) return
+        // Видиме поле вибору файлу (<input type="file">) приймає кинутий файл саме — йому не заважаємо.
+        if ((e.target as HTMLElement | null)?.closest?.('input[type=file]')) return
         e.preventDefault()
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'
     }
