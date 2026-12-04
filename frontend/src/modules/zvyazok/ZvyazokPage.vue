@@ -257,7 +257,11 @@ const viewer = computed(() => {
     const id = Number(route.query.f)
     return id && viewerFiles.value.some((f) => f.id === id) ? id : null
 })
-const openFile = (id: number) => openLayer(router, route, 'f', id)
+function openFile(id: number) {
+    // Поле вводу не тримає фокус під переглядачем: ←/→, R, +/− мають іти переглядачу.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    openLayer(router, route, 'f', id)
+}
 const closeFile = () => closeLayer(router, route, 'f')
 function docClick(e: MouseEvent, f: ZvFile) {
     if (!viewable(f)) return
