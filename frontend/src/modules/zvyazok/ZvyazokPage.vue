@@ -4,8 +4,10 @@ import { onUserBack, userPresent } from '../../app/attention'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Avatar from '../tasks/Avatar.vue'
+import FileViewer from '../tasks/FileViewer.vue'
+import { closeLayer, openLayer } from '../../plan/layers'
 import Icon from '../tasks/shell/Icon.vue'
-import type { Person } from '../tasks/api'
+import type { Attachment, Person } from '../tasks/api'
 import { useSession } from '../../app/store'
 import {
     batches,
@@ -218,6 +220,51 @@ const chatDrop = useFileDrop(
 const chatDragging = chatDrop.dragging
 const images = (m: ZvMessage): ZvFile[] => m.files.filter((f) => f.kind === 'image' && f.thumbUrl)
 const documents = (m: ZvMessage): ZvFile[] => m.files.filter((f) => !(f.kind === 'image' && f.thumbUrl))
+/**
+ * Фото й PDF відкриваються в тому самому переглядачі, що й у задачах (Олександр 23.11:
+ * поворот, масштаб, друк). Відкритий файл — у адресі (?f=), «Назад» закриває переглядач.
+ * Офісні документи, як і раніше, скачуються.
+ */
+const viewable = (f: ZvFile) => (f.kind === 'image' && !!f.thumbUrl) || (f.kind === 'pdf' && !!f.pages && !!f.pageUrl)
+function asAttachment(f: ZvFile, m: ZvMessage): Attachment {
+    return {
+        id: f.id,
+        messageId: m.id,
+        name: f.name,
+        ext: f.name.includes('.') ? (f.name.split('.').pop() ?? '').toLowerCase() : '',
+        mime: f.mime,
+        size: f.size,
+        sizeLabel: sizeLabel(f.size),
+        kind: f.kind,
+        preview: 'ready',
+        pages: f.kind === 'pdf' ? (f.pages ?? null) : null,
+        width: f.width,
+        height: f.height,
+        uploadedBy: m.author?.name ?? null,
+        createdAt: m.at,
+        urls: {
+            thumb: f.thumbUrl,
+            view: f.kind === 'image' ? f.viewUrl : null,
+            page: f.kind === 'pdf' ? (f.pageUrl ?? null) : null,
+            print: f.printUrl ?? null,
+            inline: f.viewUrl,
+            download: f.downloadUrl,
+        },
+    }
+}
+const viewerFiles = computed(() => messages.value.filter((m) => !m.deleted).flatMap((m) => m.files.filter(viewable).map((f) => asAttachment(f, m))))
+const viewer = computed(() => {
+    const id = Number(route.query.f)
+    return id && viewerFiles.value.some((f) => f.id === id) ? id : null
+})
+const openFile = (id: number) => openLayer(router, route, 'f', id)
+const closeFile = () => closeLayer(router, route, 'f')
+function docClick(e: MouseEvent, f: ZvFile) {
+    if (!viewable(f)) return
+    e.preventDefault()
+    openFile(f.id)
+}
+const showFile = (id: number) => router.replace({ query: { ...route.query, f: String(id) } })
 const fileIcon = (f: ZvFile) => (f.kind === 'pdf' ? 'PDF' : (f.name.split('.').pop() ?? 'файл').toUpperCase().slice(0, 4))
 
 const nearBottom = () => !feed.value || feed.value.scrollHeight - feed.value.scrollTop - feed.value.clientHeight < 80
@@ -774,13 +821,28 @@ function onVisible() {
                             </div>
                             <div v-else-if="m.deleted" class="zv-text zv-muted"><i>Повідомлення видалено</i></div>
                             <div v-if="images(m).length" class="zv-photos" :class="{ one: images(m).length === 1 }">
-                                <a v-for="f in images(m)" :key="f.id" :href="f.viewUrl" target="_blank" rel="noopener" :title="f.name" data-testid="zv-photo">
+                                <a
+                                    v-for="f in images(m)"
+                                    :key="f.id"
+                                    :href="f.viewUrl"
+                                    target="_blank"
+                                    rel="noopener"
+                                    :title="f.name"
+                                    data-testid="zv-photo"
+                                    @click.exact.prevent="openFile(f.id)"
+                                >
                                     <img :src="f.thumbUrl ?? ''" :alt="f.name" loading="lazy" />
                                 </a>
                             </div>
                             <ul v-if="documents(m).length" class="zv-docs">
                                 <li v-for="f in documents(m)" :key="f.id" data-testid="zv-doc">
-                                    <a class="zv-doc" :href="f.kind === 'pdf' ? f.viewUrl : f.downloadUrl" :target="f.kind === 'pdf' ? '_blank' : undefined" rel="noopener">
+                                    <a
+                                        class="zv-doc"
+                                        :href="f.kind === 'pdf' ? f.viewUrl : f.downloadUrl"
+                                        :target="f.kind === 'pdf' ? '_blank' : undefined"
+                                        rel="noopener"
+                                        @click.exact="docClick($event, f)"
+                                    >
                                         <span class="zv-doc-ext" :class="f.kind">{{ fileIcon(f) }}</span>
                                         <span class="zv-doc-main">
                                             <b>{{ f.name }}</b>
@@ -905,5 +967,6 @@ function onVisible() {
                 </footer>
             </template>
         </section>
+        <FileViewer v-if="viewer !== null" :files="viewerFiles" :start-id="viewer" no-share @close="closeFile" @change="showFile" />
     </div>
 </template>

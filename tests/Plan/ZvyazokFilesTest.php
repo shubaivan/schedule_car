@@ -86,9 +86,24 @@ class ZvyazokFilesTest extends WebTestCase
         $this->client->request('GET', $doc['downloadUrl']);
         self::assertStringStartsWith('attachment', (string) $this->client->getResponse()->headers->get('Content-Disposition'));
 
+        // PDF у переглядачі, як у задачах: сторінки картинками й друк без пісочниці.
+        self::assertSame(1, $doc['pages']);
+        self::assertNull($img['pages']);
+        $this->client->request('GET', $doc['pageUrl'] . '1');
+        self::assertResponseIsSuccessful();
+        self::assertSame('image/jpeg', $this->client->getResponse()->headers->get('Content-Type'));
+        $this->client->request('GET', $doc['pageUrl'] . '2');
+        self::assertResponseStatusCodeSame(404, 'сторінки 2 немає');
+        $this->client->request('GET', $doc['printUrl']);
+        self::assertResponseIsSuccessful();
+        self::assertSame('application/pdf', $this->client->getResponse()->headers->get('Content-Type'));
+        self::assertNull($this->client->getResponse()->headers->get('Content-Security-Policy'));
+        $this->client->request('GET', '/api/plan/zvyazok/files/' . $img['id'] . '/print');
+        self::assertResponseStatusCodeSame(404, 'фото друкує сам переглядач');
+
         // Не учасник — 404 на все.
         $this->client->loginUser($outsider);
-        foreach ([$img['thumbUrl'], $img['viewUrl'], $doc['downloadUrl']] as $url) {
+        foreach ([$img['thumbUrl'], $img['viewUrl'], $doc['downloadUrl'], $doc['pageUrl'] . '1', $doc['printUrl']] as $url) {
             $this->client->request('GET', $url);
             self::assertResponseStatusCodeSame(404, $url);
         }

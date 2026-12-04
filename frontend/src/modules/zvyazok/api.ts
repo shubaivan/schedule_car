@@ -47,6 +47,10 @@ export interface ZvFile {
     thumbUrl: string | null
     viewUrl: string
     downloadUrl: string
+    /** PDF: сторінки картинками для переглядача; null — битий PDF або не PDF. */
+    pages?: number | null
+    pageUrl?: string | null
+    printUrl?: string | null
 }
 
 export interface ZvMessage {

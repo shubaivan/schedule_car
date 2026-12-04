@@ -920,12 +920,14 @@ final class ZvyazokService
         $out = [];
 
         foreach ($this->db->fetchAllAssociative(
-            'SELECT id, message_id, original_name, mime, size, original_size, kind, width, height FROM plan_chat_attachment WHERE message_id IN (?) ORDER BY id',
+            'SELECT id, message_id, original_name, mime, size, original_size, kind, width, height, path FROM plan_chat_attachment WHERE message_id IN (?) ORDER BY id',
             [array_values($messageIds)],
             [ArrayParameterType::INTEGER],
         ) as $a) {
             $id = (int) $a['id'];
             $base = '/api/plan/zvyazok/files/' . $id;
+            // PDF — сторінками в переглядачі, як у задачах (масштаб, поворот, друк).
+            $pages = $a['kind'] === ZvyazokFiles::KIND_PDF ? $this->files?->pdfPages($id, (string) $a['path']) : null;
             $out[(int) $a['message_id']][] = [
                 'id' => $id,
                 'name' => (string) $a['original_name'],
@@ -938,6 +940,9 @@ final class ZvyazokService
                 'thumbUrl' => $a['kind'] === ZvyazokFiles::KIND_IMAGE ? $base . '/thumb' : null,
                 'viewUrl' => $base . '/inline',
                 'downloadUrl' => $base . '/download',
+                'pages' => $pages,
+                'pageUrl' => $pages !== null ? $base . '/page/' : null,
+                'printUrl' => $pages !== null ? $base . '/print' : null,
             ];
         }
 

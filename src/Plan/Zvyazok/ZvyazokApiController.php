@@ -28,6 +28,7 @@ use Symfony\Component\Routing\Attribute\Route;
  *   GET    /api/plan/zvyazok/chats/{id}/messages?before=|after=
  *   POST   /api/plan/zvyazok/chats/{id}/messages     {text, replyTo?, mentions?} JSON або multipart з files[] (до 10, по 20 МБ)
  *   GET    /api/plan/zvyazok/files/{id}/thumb|inline|download   файл — лише учасникам чату
+ *   GET    /api/plan/zvyazok/files/{id}/page/{n}?hd=1 | /print  PDF у переглядачі: сторінка картинкою, друк
  *   POST   /api/plan/zvyazok/chats/{id}/read         {messageId}
  *   PATCH  /api/plan/zvyazok/messages/{id}           {text} — автор
  *   DELETE /api/plan/zvyazok/messages/{id}           для всіх — автор
@@ -205,6 +206,75 @@ final class ZvyazokApiController extends AbstractController
     public function history(Request $request, int $id): JsonResponse
     {
         return $this->run($request, fn (TelegramUser $me) => ['items' => $this->service->history($me, $id)]);
+    }
+
+    /** Сторінка PDF картинкою для переглядача (?hd=1 — велика, для збільшення). */
+    #[Route('/files/{id}/page/{page}', name: 'api_plan_zv_file_page', requirements: ['id' => '\d+', 'page' => '\d+'], methods: ['GET'])]
+    public function page(Request $request, int $id, int $page): Response
+    {
+        $file = $this->allowedFile($id);
+
+        if ($file instanceof Response) {
+            return $file;
+        }
+
+        $path = $file['kind'] === ZvyazokFiles::KIND_PDF ? $this->files->pdfPage($id, (string) $file['path'], $page, $request->query->getBoolean('hd')) : null;
+
+        if ($path === null) {
+            return new JsonResponse(['error' => 'Сторінку не знайдено.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'image/jpeg']);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->setPrivate();
+        $response->headers->addCacheControlDirective('no-cache');
+        $response->setEtag((string) $file['sha256'] . '-' . basename($path));
+
+        return $response;
+    }
+
+    /**
+     * PDF для друку з переглядача: той самий файл, але без пісочниці (як /print у задачах) —
+     * інакше прихований фрейм не дасть викликати друк.
+     */
+    #[Route('/files/{id}/print', name: 'api_plan_zv_file_print', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function print(int $id): Response
+    {
+        $file = $this->allowedFile($id);
+
+        if ($file instanceof Response) {
+            return $file;
+        }
+
+        $path = $this->files->path((string) $file['path']);
+
+        if ($file['kind'] !== ZvyazokFiles::KIND_PDF || $file['mime'] !== 'application/pdf' || ! is_file($path)) {
+            return new JsonResponse(['error' => 'Файл не знайдено.'], Response::HTTP_NOT_FOUND);
+        }
+
+        $response = new BinaryFileResponse($path, 200, ['Content-Type' => 'application/pdf']);
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+        $response->setPrivate();
+        $response->headers->addCacheControlDirective('no-cache');
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, (string) $file['original_name'], 'file-' . $id . '.pdf');
+
+        return $response;
+    }
+
+    /** @return array<string, mixed>|Response рядок файлу або 404 — не учасник чату, файл видалено */
+    private function allowedFile(int $id): array|Response
+    {
+        $me = $this->getUser();
+
+        if (! $me instanceof TelegramUser || ! $this->access->can($me)) {
+            return new JsonResponse(['error' => 'Не знайдено.'], Response::HTTP_NOT_FOUND);
+        }
+
+        try {
+            return $this->service->file($me, $id);
+        } catch (ZvyazokException $e) {
+            return new JsonResponse(['error' => $e->getMessage()], $e->status());
+        }
     }
 
     #[Route('/files/{id}/{variant}', name: 'api_plan_zv_file', requirements: ['id' => '\d+', 'variant' => 'thumb|inline|download'], methods: ['GET'])]

@@ -33,7 +33,8 @@ import { clampZoom, stepZoom, wheelFactor, zoomLabel } from './viewerZoom'
  * Збільшені сторінки PDF довантажуються у високій якості (?hd=1), фото — оригіналом.
  * «Друк» — PDF (офісні вже перетворені на PDF) або фото з урахуванням повороту.
  */
-const props = defineProps<{ files: Attachment[]; startId: number; shareOpen?: boolean }>()
+// noShare — файли не з задач/заявок/складу (Звʼязок): посилань «Поділитися» для них немає.
+const props = defineProps<{ files: Attachment[]; startId: number; shareOpen?: boolean; noShare?: boolean }>()
 const emit = defineEmits<{ close: []; change: [id: number] }>()
 const route = useRoute()
 const router = useRouter()
@@ -544,7 +545,7 @@ onBeforeUnmount(() => {
                 ⬇
                 <span class="hide-sm">Скачати</span>
             </a>
-            <button type="button" class="share" :class="{ on: sharing }" :aria-pressed="sharing" @click="sharing = !sharing">
+            <button v-if="!noShare" type="button" class="share" :class="{ on: sharing }" :aria-pressed="sharing" @click="sharing = !sharing">
                 ↗
                 <span class="hide-sm">Поділитися</span>
             </button>

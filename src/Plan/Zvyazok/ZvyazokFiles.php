@@ -8,6 +8,7 @@ use GdImage;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 /**
@@ -20,6 +21,7 @@ use Throwable;
  *
  *   var/storage/zvyazok/<env>/files/2026/11/<id>-<sha8>.<ext>   — файл (фото — уже стиснене)
  *   var/storage/zvyazok/<env>/previews/<id>/thumb.jpg            — мініатюра в стрічку
+ *   var/storage/zvyazok/<env>/previews/<id>/page-<n>[-hd].jpg    — сторінка PDF для переглядача (на вимогу)
  */
 class ZvyazokFiles
 {
@@ -28,6 +30,10 @@ class ZvyazokFiles
     public const int PHOTO_SIDE = 1600;
     public const int PHOTO_QUALITY = 70;
     public const int THUMB_SIDE = 480;
+    /** Сторінка PDF у переглядачі та велика — для збільшення (як у задачах). */
+    private const int PAGE = 1600;
+    private const int PAGE_HD = 4096;
+    private const int MAX_PDF_PAGES = 500;
 
     public const string KIND_IMAGE = 'image';
     public const string KIND_PDF = 'pdf';
@@ -207,6 +213,78 @@ class ZvyazokFiles
     public function thumbPath(int $id): string
     {
         return $this->root . '/previews/' . $id . '/thumb.jpg';
+    }
+
+    /**
+     * Скільки сторінок у PDF — для переглядача (як у задачах). Рахуємо раз (pdfinfo) і тримаємо
+     * поруч із превʼю; битий PDF — null, тоді переглядач запропонує скачати.
+     */
+    public function pdfPages(int $id, string $relative): ?int
+    {
+        $cache = $this->root . '/previews/' . $id . '/pages.txt';
+
+        if (is_file($cache)) {
+            $pages = (int) file_get_contents($cache);
+
+            return $pages > 0 ? $pages : null;
+        }
+
+        $pages = 0;
+
+        try {
+            $info = new Process(['pdfinfo', $this->path($relative)]);
+            $info->setTimeout(10)->run();
+            $pages = $info->isSuccessful() && preg_match('/^Pages:\s+(\d+)/m', $info->getOutput(), $m) ? (int) $m[1] : 0;
+            $this->fs->mkdir(dirname($cache));
+            $this->fs->dumpFile($cache, (string) $pages);
+        } catch (Throwable) {
+            // не порахували — спробуємо наступного разу
+        }
+
+        return $pages > 0 ? min($pages, self::MAX_PDF_PAGES) : null;
+    }
+
+    /**
+     * Сторінка PDF картинкою (pdftoppm), малюється при першому запиті й лишається в кеші.
+     * Велика (hd) — для збільшення креслень. null — такої сторінки немає або не намалювалась.
+     */
+    public function pdfPage(int $id, string $relative, int $page, bool $hd = false): ?string
+    {
+        $pages = $this->pdfPages($id, $relative);
+
+        if ($pages === null || $page < 1 || $page > $pages) {
+            return null;
+        }
+
+        $target = $this->root . '/previews/' . $id . '/page-' . $page . ($hd ? '-hd' : '') . '.jpg';
+
+        if (is_file($target)) {
+            return $target;
+        }
+
+        // Малюємо в тимчасовий файл: два одночасні запити не віддадуть недописаний JPEG.
+        $base = substr($target, 0, -4) . '.tmp-' . bin2hex(random_bytes(4));
+
+        try {
+            $process = new Process([
+                'pdftoppm', '-f', (string) $page, '-l', (string) $page,
+                '-scale-to', (string) ($hd ? self::PAGE_HD : self::PAGE), '-jpeg', '-jpegopt', 'quality=82',
+                '-singlefile', $this->path($relative), $base,
+            ]);
+            $process->setTimeout($hd ? 30 : 15)->run();
+
+            if ($process->isSuccessful() && is_file($base . '.jpg') && getimagesize($base . '.jpg') !== false) {
+                rename($base . '.jpg', $target);
+            }
+        } catch (Throwable) {
+            // не намалювали — переглядач покаже «готуємо» й спробує ще
+        } finally {
+            if (is_file($base . '.jpg')) {
+                unlink($base . '.jpg');
+            }
+        }
+
+        return is_file($target) ? $target : null;
     }
 
     /** Файл прибрали з повідомлення правкою: мініатюра більше не потрібна, оригінал лишається. */
