@@ -5,6 +5,7 @@ namespace App\Plan\Access;
 use App\Entity\TelegramUser;
 use App\Tasks\Enum\WorkRole;
 use App\Warehouse\Service\WarehouseSection;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Хто що може в «Плані». Обчислюється з двох ортогональних ролей людини —
@@ -17,9 +18,18 @@ use App\Warehouse\Service\WarehouseSection;
 final class PlanAccess
 {
     /** null — без розподілу розділів (юніт-тести, стенди заявок): повний доступ у всіх. */
-    public function __construct(private readonly ?PlanSections $sections = null)
-    {
+    public function __construct(
+        private readonly ?PlanSections $sections = null,
+        #[Autowire('%env(bool:PLAN_COUNTERPARTIES_ENABLED)%')]
+        private readonly bool $counterpartiesEnabled = true,
+    ) {
     }
+
+    private const array COUNTERPARTIES = [
+        PlanCapability::CounterpartiesView,
+        PlanCapability::CounterpartiesEdit,
+        PlanCapability::CounterpartiesFinance,
+    ];
 
     /** Прихований розділ (PlanSections): без повного доступу — ні бачити, ні змінювати. */
     private const array FULL_ONLY = [
@@ -36,6 +46,10 @@ final class PlanAccess
     public function can(?TelegramUser $user, PlanCapability $capability): bool
     {
         if ($user === null || $user->isArchived() || ! $user->isApproved()) {
+            return false;
+        }
+
+        if (! $this->counterpartiesEnabled && in_array($capability, self::COUNTERPARTIES, true)) {
             return false;
         }
 

@@ -59,6 +59,16 @@ class PlanAccessTest extends TestCase
         self::assertFalse($access->can(null, PlanCapability::TasksSeeAll));
     }
 
+    public function testCounterpartiesCanBeSwitchedOff(): void
+    {
+        $access = new PlanAccess(null, false);
+        $director = $this->user(WorkRole::Director, SupplyRole::Admin);
+
+        self::assertFalse($access->can($director, PlanCapability::CounterpartiesView));
+        self::assertFalse($access->can($director, PlanCapability::CounterpartiesFinance));
+        self::assertTrue($access->can($director, PlanCapability::SupplyManage));
+    }
+
     public function testVoterAttributes(): void
     {
         self::assertSame('PLAN_TASKS_SEE_ALL', PlanCapability::TasksSeeAll->attribute());
