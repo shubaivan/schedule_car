@@ -79,7 +79,7 @@ class RolesApiTest extends WebTestCase
         $cell = $this->cell($page, 'tasks.seeAll', 'production');
         self::assertTrue($cell['allowed']);
         self::assertTrue($cell['changed']);
-        self::assertStringContainsString('Виробництво · Бачить усі задачі заводу: дозволено', $page['history'][0]['text']);
+        self::assertStringContainsString('Виробництво · Бачить усі задачі компанії: дозволено', $page['history'][0]['text']);
         self::assertSame(1, (int) $this->db->fetchOne("SELECT COUNT(*) FROM plan_event WHERE type = 'role_permission_changed' AND actor_id = ?", [$admin->getId()]));
 
         $this->client->loginUser($worker);

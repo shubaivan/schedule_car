@@ -1,7 +1,7 @@
 {
-    "name": "План · Завод",
+    "name": "План",
     "short_name": "План",
-    "description": "Задачі, заявки й сповіщення заводу",
+    "description": "Задачі, заявки й сповіщення",
     "lang": "uk",
     "start_url": "/crm/tasks",
     "scope": "/crm/",

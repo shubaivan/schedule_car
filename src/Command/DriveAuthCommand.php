@@ -14,10 +14,10 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Разова процедура: отримати refresh-токен Google Drive від імені акаунта
- * заводу. Далі система працює сама, без участі людини.
+ * компанії. Далі система працює сама, без участі людини.
  *
- * Робиться один раз під акаунтом «Буддеталі»: файли лежатимуть у ЙОГО диску
- * і належатимуть заводу, а не розробнику й не сервісному акаунту.
+ * Робиться один раз під акаунтом компанії: файли лежатимуть у ЙОГО диску
+ * і належатимуть компанії, а не розробнику й не сервісному акаунту.
  */
 #[AsCommand(name: 'supply:drive-auth', description: 'Отримати refresh-токен Google Drive')]
 class DriveAuthCommand extends Command
@@ -62,7 +62,7 @@ class DriveAuthCommand extends Command
         $client->setAccessType('offline');
         $client->setPrompt('consent');
 
-        $io->section('Крок 1 — відкрийте посилання в браузері під акаунтом «Буддеталі»');
+        $io->section('Крок 1 — відкрийте посилання в браузері під акаунтом компанії');
         $io->writeln($client->createAuthUrl());
         $io->newLine();
         $io->text([
@@ -97,7 +97,7 @@ class DriveAuthCommand extends Command
         $io->success('Готово. Додайте рядок у .env.local на сервері:');
         $io->writeln('GOOGLE_DRIVE_REFRESH_TOKEN=' . $token['refresh_token']);
         $io->newLine();
-        $io->warning('Це ключ від диску заводу — не комітьте його і не надсилайте в чати.');
+        $io->warning('Це ключ від диска компанії — не комітьте його і не надсилайте в чати.');
         $io->note(
             'Якщо в Google Cloud Console → OAuth consent screen статус «Testing», токен помре через 7 днів. '
             . 'Перемкніть на «In production» — для scope drive.file перевірку Google проходити не треба.',
