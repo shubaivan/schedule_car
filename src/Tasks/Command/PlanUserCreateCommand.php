@@ -23,7 +23,7 @@ use Throwable;
  * стенду, де tasks:demo-seed не працює. Людину шукаємо за email: є — оновлюємо картку,
  * немає — заводимо так само, як CRM («Співробітники» → «Додати»).
  *
- *     php bin/console plan:user:create --email=ivan@zavod.ua --name="Іван Петренко" \
+ *     php bin/console plan:user:create --email=ivan@example.com --name="Іван Петренко" \
  *         --role=director --department="1. Дирекція" [--phone=0671112233] [--position=Директор]
  *
  * Пароль — лише з клавіатури (прихований ввід, двічі) або з stdin (--password-stdin):

@@ -20,7 +20,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * Суперадмін «Плану» (журнал аудиту, бачить усе) — видається ЛИШЕ тут, з
  * консолі сервера; в інтерфейсі роль не редагується й не показується.
  *
- *     php bin/console plan:superadmin ivan@zavod.ua --grant [--dry-run]
+ *     php bin/console plan:superadmin ivan@example.com --grant [--dry-run]
  *     php bin/console plan:superadmin 0671112233 --revoke
  *     php bin/console plan:superadmin --list
  *
