@@ -20,7 +20,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
  * чи підглянути в історії браузера безглуздо.
  *
  * Порожні SHOP_ADMIN_URL чи SHOP_SSO_SECRET — магазину в цього клієнта немає,
- * пункт меню не показується (каркас спільний із Буддеталлю).
+ * пункт меню не показується.
  */
 class ShopLink
 {
