@@ -157,8 +157,8 @@ class TaskRepository extends ServiceEntityRepository
     {
         $qb = $this->visibleTo($user);
 
-        if (($filters['q'] ?? '') !== '' && $filters['q'] !== null) {
-            $q = trim($filters['q']);
+        if (($filters['q'] ?? '') !== '') {
+            $q = trim((string) $filters['q']);
             $expr = 'LOWER(t.title) LIKE :q OR LOWER(COALESCE(t.client, \'\')) LIKE :q OR LOWER(COALESCE(t.description, \'\')) LIKE :q';
 
             // «№ 12», «#0012», «12» — пошук за номером задачі.

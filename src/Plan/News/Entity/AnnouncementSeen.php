@@ -13,7 +13,7 @@ class AnnouncementSeen
 {
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: Announcement::class)]
-    #[ORM\JoinColumn(name: 'announcement_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'announcement_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     private Announcement $announcement;
 
     #[ORM\Id]

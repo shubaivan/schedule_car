@@ -19,12 +19,12 @@ class ChatMember
 {
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: Chat::class)]
-    #[ORM\JoinColumn(name: 'chat_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'chat_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     private Chat $chat;
 
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
-    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     private TelegramUser $user;
 
     #[ORM\Column(name: 'role', type: Types::STRING, length: 8, options: ['default' => 'member'])]
