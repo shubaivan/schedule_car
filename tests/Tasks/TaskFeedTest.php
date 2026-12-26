@@ -32,6 +32,8 @@ class TaskFeedTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $conn = $this->em->getConnection();
         $ids = $conn->fetchFirstColumn('SELECT id FROM telegram_user WHERE telegram_id LIKE ?', [self::PREFIX . '%']);
 

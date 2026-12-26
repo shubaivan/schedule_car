@@ -37,6 +37,8 @@ class ScheduleApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(Car::class)->findAll() as $car) {
             if (! str_starts_with((string) $car->getCarNumber(), 'КАЛ')) {
                 continue;

@@ -51,6 +51,8 @@ class StandModeTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $conn = $this->em->getConnection();
 
         foreach ($this->em->getRepository(TelegramUser::class)->findBy(['first_name' => 'Тест-Стенд']) as $user) {

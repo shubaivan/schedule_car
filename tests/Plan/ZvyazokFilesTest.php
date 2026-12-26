@@ -42,6 +42,8 @@ class ZvyazokFilesTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $this->db->rollBack();
         array_map('unlink', glob($this->tmp . '/*') ?: []);
         @rmdir($this->tmp);

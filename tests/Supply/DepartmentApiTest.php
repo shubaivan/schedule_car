@@ -32,6 +32,8 @@ class DepartmentApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findAll() as $user) {
             if (! str_starts_with((string) $user->getTelegramId(), self::PREFIX)) {
                 continue;

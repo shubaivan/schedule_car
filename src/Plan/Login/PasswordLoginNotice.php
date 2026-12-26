@@ -3,13 +3,11 @@
 namespace App\Plan\Login;
 
 use App\Entity\TelegramUser;
+use App\Service\AfterResponse;
 use DateTimeImmutable;
 use Psr\Log\LoggerInterface;
 use SergiX44\Nutgram\Nutgram;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpKernel\Event\TerminateEvent;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Throwable;
 
 /**
@@ -21,7 +19,7 @@ final class PasswordLoginNotice
 {
     public function __construct(
         private readonly Nutgram $bot,
-        private readonly EventDispatcherInterface $dispatcher,
+        private readonly AfterResponse $afterResponse,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -36,15 +34,12 @@ final class PasswordLoginNotice
             mb_substr((string) $request->headers->get('User-Agent', 'браузер невідомий'), 0, 120),
         );
 
-        $once = function (TerminateEvent $event) use ($chat, $text, $user, &$once): void {
-            $this->dispatcher->removeListener(KernelEvents::TERMINATE, $once);
-
+        $this->afterResponse->defer(function () use ($chat, $text, $user): void {
             try {
                 $this->bot->sendMessage(text: $text, chat_id: $chat);
             } catch (Throwable $e) {
                 $this->logger->warning('plan: не вдалося повідомити про вхід за паролем', ['user' => $user->getId(), 'error' => $e->getMessage()]);
             }
-        };
-        $this->dispatcher->addListener(KernelEvents::TERMINATE, $once);
+        });
     }
 }

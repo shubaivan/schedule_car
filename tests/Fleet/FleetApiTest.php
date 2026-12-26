@@ -32,6 +32,8 @@ class FleetApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(DriverPhone::class)->findAll() as $entry) {
             if ($entry->getName() !== null && str_contains($entry->getName(), self::MARKER)) {
                 $this->em->remove($entry);

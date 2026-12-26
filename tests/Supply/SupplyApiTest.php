@@ -32,6 +32,8 @@ class SupplyApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findBy(['first_name' => self::MARKER]) as $user) {
             foreach ($this->em->getRepository(SupplyRequest::class)->findBy(['author' => $user]) as $request) {
                 $this->em->remove($request);

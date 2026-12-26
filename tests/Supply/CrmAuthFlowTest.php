@@ -27,6 +27,8 @@ class CrmAuthFlowTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findBy(['first_name' => 'Тест-CRM']) as $user) {
             $this->em->remove($user);
         }

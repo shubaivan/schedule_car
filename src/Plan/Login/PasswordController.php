@@ -6,15 +6,14 @@ use App\Controller\LoginController;
 use App\Entity\TelegramUser;
 use App\Plan\People\PhoneFormat;
 use App\Security\LoginIdentity;
+use App\Service\AfterResponse;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpKernel\KernelEvents;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Throwable;
@@ -45,7 +44,7 @@ final class PasswordController extends AbstractController
         private readonly RateLimiterFactoryInterface $setLimiter,
         #[Autowire('%kernel.secret%')]
         private readonly string $secret,
-        private readonly EventDispatcherInterface $dispatcher,
+        private readonly AfterResponse $afterResponse,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -73,17 +72,13 @@ final class PasswordController extends AbstractController
                 // Пошук і відправка — після відповіді (kernel.terminate): за часом відповіді не
                 // видно, чи є такий номер у Плані.
                 if ($this->accountLimiter->create('acc:' . $this->key(LoginIdentity::normalize($login)))->consume()->isAccepted()) {
-                    // Один раз: слухач знімає себе (довгоживучий процес не накопичує їх).
-                    $once = function () use ($login, &$once): void {
-                        $this->dispatcher->removeListener(KernelEvents::TERMINATE, $once);
-
+                    $this->afterResponse->defer(function () use ($login): void {
                         try {
                             $this->setup->requestByLogin($login);
                         } catch (Throwable $e) {
                             $this->logger->warning('plan: «Забули пароль?» — не вдалося', ['error' => $e->getMessage()]);
                         }
-                    };
-                    $this->dispatcher->addListener(KernelEvents::TERMINATE, $once);
+                    });
                 }
 
                 $sent = true;

@@ -46,6 +46,8 @@ class TelegramLoginWebTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $conn = $this->em->getConnection();
         $conn->executeStatement('DELETE FROM plan_event WHERE id > ?', [$this->mark]);
         $joined = $conn->fetchFirstColumn("SELECT user_id FROM plan_join_request WHERE telegram_id LIKE '7004%' AND user_id IS NOT NULL");

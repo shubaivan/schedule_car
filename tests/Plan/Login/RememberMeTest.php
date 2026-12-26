@@ -43,6 +43,8 @@ class RememberMeTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         if ($this->ids !== []) {
             $list = implode(',', $this->ids);
             $this->db->executeStatement("DELETE FROM plan_event WHERE subject_type = 'user' AND subject_id IN ($list)");
