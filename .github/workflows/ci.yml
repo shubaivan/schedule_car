@@ -203,6 +203,9 @@ jobs:
                     coverage: pcov
                     tools: composer:v2
 
+            -   name: Install poppler-utils
+                run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends poppler-utils
+
             # Same as production: the app role is not a superuser, pg_trgm is
             # pre-created by postgres (the migration's IF NOT EXISTS is then a no-op).
             -   name: Prepare database
