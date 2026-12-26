@@ -35,6 +35,8 @@ class PresenceApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $this->db->rollBack();
         parent::tearDown();
     }

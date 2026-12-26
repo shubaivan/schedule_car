@@ -44,6 +44,8 @@ class AuditApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $conn = $this->em->getConnection();
         $conn->executeStatement('DELETE FROM plan_event WHERE id > ?', [$this->mark]);
         $ids = $conn->fetchFirstColumn('SELECT id FROM telegram_user WHERE telegram_id LIKE ? OR email LIKE ?', [self::PREFIX . '%', self::PREFIX . '%']);

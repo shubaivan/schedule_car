@@ -33,6 +33,8 @@ class RolesApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $this->db->rollBack();
         RoleGrants::forget();
         parent::tearDown();

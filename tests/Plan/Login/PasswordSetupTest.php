@@ -48,6 +48,8 @@ class PasswordSetupTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         $this->db->executeStatement('DELETE FROM plan_event WHERE id > ?', [$this->mark]);
 
         if ($this->ids !== []) {

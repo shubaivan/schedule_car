@@ -27,6 +27,8 @@ class SupplierApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(Supplier::class)->findAll() as $supplier) {
             if (str_contains($supplier->getName(), self::MARKER)) {
                 $this->em->remove($supplier);
