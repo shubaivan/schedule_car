@@ -185,7 +185,7 @@ final class SheetFit
         $n = 0;
 
         foreach (str_split($letters) as $ch) {
-            $n = $n * 26 + (ord($ch) - 64);
+            $n = $n * 26 + (ord($ch[0]) - 64);
         }
 
         return $n;

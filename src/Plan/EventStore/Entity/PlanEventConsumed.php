@@ -17,7 +17,7 @@ class PlanEventConsumed
 {
     #[ORM\Id]
     #[ORM\ManyToOne(targetEntity: PlanEventRow::class)]
-    #[ORM\JoinColumn(name: 'event_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
+    #[ORM\JoinColumn(name: 'event_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     private PlanEventRow $event;
 
     #[ORM\Id]

@@ -76,7 +76,7 @@ class PlanfixApiDeltaTest extends KernelTestCase
         self::assertSame(1, $stats['authors_unknown'], 'contact:99 не впізнано — без учасника');
 
         $tasks = json_decode((string) file_get_contents($this->root . '/d1/tasks.json'), true);
-        $new = array_values(array_filter($tasks, static fn ($t) => $t['number'] === 502))[0];
+        $new = array_first(array_filter($tasks, static fn ($t) => $t['number'] === 502));
         self::assertSame(PlanfixApiDelta::NEW_TASK_BASE + 502, $new['id']);
         self::assertSame(['id' => 101], $new['owner'], 'user:7 = 101 за спільним коментарем');
         self::assertSame(['id' => 11], $new['parent']);
