@@ -455,11 +455,12 @@ class PlanSearch
         // відсікаємо його ще до ліміту, щоб ліміт не «з'їдав» потрібні рядки.
         // Ті, що проходять УСІ фільтри, — першими: якщо збігів більше за ліміт, загальна
         // кількість і фасети інших вимірів лишаються точними, доки таких рядків ≤ ліміту.
-        $first = '';
+        // Ліміт бере найновіші документи, а id робить вибір однозначним при однаковому updated_at.
+        $first = ' ORDER BY d.updated_at DESC, d.id DESC';
 
         if ($flags !== []) {
             $failing = '(' . implode(' + ', array_map(static fn (string $f) => "(CASE WHEN {$f} THEN 0 ELSE 1 END)", $flags)) . ')';
-            $first = ' ORDER BY ' . $failing;
+            $first = ' ORDER BY ' . $failing . ', d.updated_at DESC, d.id DESC';
 
             if (count($flags) > 1) {
                 $where .= ' AND ' . $failing . ' <= 1';
