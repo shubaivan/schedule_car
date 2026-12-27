@@ -89,6 +89,7 @@ class Task
 
     /** @var Collection<int, TaskMember> */
     #[ORM\OneToMany(targetEntity: TaskMember::class, mappedBy: 'task', cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['id' => SortDirection::Ascending])]
     private Collection $members;
 
     /** @var Collection<int, Department> */
