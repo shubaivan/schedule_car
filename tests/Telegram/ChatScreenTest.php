@@ -115,8 +115,8 @@ class ChatScreenTest extends TestCase
             $this->screenId = $screen->render(
                 $bot,
                 'Екран',
-                InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('Кнопка', callback_data: 'screen'),
+                new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('Кнопка', callback_data: 'screen'),
                 ),
             );
         };

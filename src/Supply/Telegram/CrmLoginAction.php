@@ -52,8 +52,8 @@ class CrmLoginAction
             ),
             parse_mode: ParseMode::HTML,
             link_preview_options: new LinkPreviewOptions(is_disabled: true),
-            reply_markup: InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('🔐 Відкрити CRM', url: $url))
+            reply_markup: new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('🔐 Відкрити CRM', url: $url))
                 ->addRow(...StartCommand::navRow(SupplyCallback::MENU, '⬅️ Постачання')),
         );
     }

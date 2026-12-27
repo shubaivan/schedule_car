@@ -35,7 +35,7 @@ class WarehouseMenu
         }
 
         $user = $this->telegramUserService->getCurrentUser();
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if (! $this->section->isEnabled() || ! WarehouseSection::canManage($user)) {
             $this->screen->render(
@@ -53,7 +53,7 @@ class WarehouseMenu
             . "Картки опалубки й техніки, клієнти, об'єкти, рухи й документи — в адмінці.\n\n"
             . '📷 Щоб дізнатись, що це за річ і де вона має бути, наведіть камеру телефона на QR-наклейку — бот покаже картку.',
             $markup
-                ->addRow(InlineKeyboardButton::make('🔐 Відкрити склад в адмінці', url: $this->loginLink->issue($user, '/sklad?via=bot')))
+                ->addRow(new InlineKeyboardButton('🔐 Відкрити склад в адмінці', url: $this->loginLink->issue($user, '/sklad?via=bot')))
                 ->addRow(StartCommand::homeButton()),
         );
     }

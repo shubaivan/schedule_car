@@ -348,9 +348,9 @@ class SupplyNotifier
             return $this->openButton($request);
         }
 
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('💬 Коментар', callback_data: SupplyCallback::comment((int) $request->getId())),
-            InlineKeyboardButton::make('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('💬 Коментар', callback_data: SupplyCallback::comment((int) $request->getId())),
+            new InlineKeyboardButton('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
         );
     }
 
@@ -371,14 +371,14 @@ class SupplyNotifier
         $id = (int) $request->getId();
         $status = $request->getStatus();
         $role = $viewer->getSupplyRole();
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         $row = [];
         foreach ($status->allowedTransitions() as $next) {
             if ($next === SupplyStatus::Rejected || ! $role->canMoveRequest($status, $next)) {
                 continue;
             }
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 $next->labelWithEmoji(),
                 callback_data: SupplyCallback::status($id, $next->value),
             );
@@ -395,12 +395,12 @@ class SupplyNotifier
             $role->canMoveRequest($status, SupplyStatus::Rejected)
         ) {
             $markup->addRow(
-                InlineKeyboardButton::make('⛔ Відхилити', callback_data: SupplyCallback::reject($id)),
+                new InlineKeyboardButton('⛔ Відхилити', callback_data: SupplyCallback::reject($id)),
             );
         }
 
         $markup->addRow(
-            InlineKeyboardButton::make('💬 Коментар', callback_data: SupplyCallback::comment($id)),
+            new InlineKeyboardButton('💬 Коментар', callback_data: SupplyCallback::comment($id)),
         );
 
         return $markup;

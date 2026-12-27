@@ -113,7 +113,7 @@ final class PasswordSetup
         );
         // Telegram відкриває кнопки лише з https; на локальному стенді — посилання текстом.
         $keyboard = str_starts_with($url, 'https://')
-            ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($hasPassword ? '🔑 Змінити пароль' : '🔑 Встановити пароль', url: $url))
+            ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($hasPassword ? '🔑 Змінити пароль' : '🔑 Встановити пароль', url: $url))
             : null;
 
         if ($keyboard === null) {

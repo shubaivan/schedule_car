@@ -65,9 +65,9 @@ class AccessNotifier
             $this->escape($user->getPhoneNumber() ?? '—'),
         );
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ Підтвердити', callback_data: AccessCallback::approve((int) $user->getId())),
-            InlineKeyboardButton::make('⛔ Відхилити', callback_data: AccessCallback::reject((int) $user->getId())),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ Підтвердити', callback_data: AccessCallback::approve((int) $user->getId())),
+            new InlineKeyboardButton('⛔ Відхилити', callback_data: AccessCallback::reject((int) $user->getId())),
         );
 
         foreach ($managers as $manager) {

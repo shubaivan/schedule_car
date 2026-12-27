@@ -62,7 +62,7 @@ class TeamChat
                 message_thread_id: $this->topicId($topic),
                 parse_mode: ParseMode::HTML,
                 reply_markup: $link !== null
-                    ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($linkLabel, url: $link))
+                    ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($linkLabel, url: $link))
                     : null,
             );
         } catch (Throwable $e) {

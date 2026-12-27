@@ -36,13 +36,13 @@ class FleetMenu
         $user = $this->telegramUserService->getCurrentUser();
         $isDriver = $user !== null && $this->carDrivers->findOneByDriver($user) !== null;
 
-        $markup = InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('📅 Розклад машин', callback_data: FleetCallback::SCHEDULE))
-            ->addRow(InlineKeyboardButton::make('➕ Забронювати', callback_data: FleetCallback::BOOK))
-            ->addRow(InlineKeyboardButton::make('🚗 Мої поїздки', callback_data: FleetCallback::MY_TRIPS));
+        $markup = new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('📅 Розклад машин', callback_data: FleetCallback::SCHEDULE))
+            ->addRow(new InlineKeyboardButton('➕ Забронювати', callback_data: FleetCallback::BOOK))
+            ->addRow(new InlineKeyboardButton('🚗 Мої поїздки', callback_data: FleetCallback::MY_TRIPS));
 
         if ($isDriver) {
-            $markup->addRow(InlineKeyboardButton::make('🚚 Мої рейси', callback_data: FleetCallback::DRIVER_TRIPS));
+            $markup->addRow(new InlineKeyboardButton('🚚 Мої рейси', callback_data: FleetCallback::DRIVER_TRIPS));
         }
 
         $markup->addRow(StartCommand::homeButton());

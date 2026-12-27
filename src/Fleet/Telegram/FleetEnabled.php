@@ -38,7 +38,7 @@ class FleetEnabled
         $this->screen->render(
             $bot,
             "🚗 <b>Автопарк</b>\nРозділ тимчасово вимкнено.",
-            InlineKeyboardMarkup::make()->addRow(StartCommand::homeButton()),
+            new InlineKeyboardMarkup()->addRow(StartCommand::homeButton()),
         );
     }
 }

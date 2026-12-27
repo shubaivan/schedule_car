@@ -36,7 +36,7 @@ class ChangeStatusAction
         // питаємо постачальника й суму — після відповіді статус зміниться сам.
         if ($target->requiresPurchase() && ! $request->isPurchased()) {
             $bot->answerCallbackQuery();
-            PurchaseConversation::begin($bot, data: [(int) $request->getId(), $target->value]);
+            PurchaseConversation::begin($bot, data: ['id' => (int) $request->getId(), 'targetStatus' => $target->value]);
 
             return;
         }

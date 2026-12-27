@@ -50,7 +50,7 @@ class BotMenuCommand extends Command
 
         $commands = [];
         foreach ($list as $command => $description) {
-            $commands[] = BotCommand::make($command, $description);
+            $commands[] = new BotCommand($command, $description);
         }
 
         // Scope обов'язковий: із null Telegram відповідає «BotCommandScope must be an Object».

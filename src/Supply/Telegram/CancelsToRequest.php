@@ -17,8 +17,8 @@ trait CancelsToRequest
 {
     private function cancelKeyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✖️ Скасувати', callback_data: SupplyCallback::CANCEL),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✖️ Скасувати', callback_data: SupplyCallback::CANCEL),
         );
     }
 

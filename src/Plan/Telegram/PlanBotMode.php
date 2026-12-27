@@ -33,7 +33,7 @@ final class PlanBotMode
     public static function openButton(string $absoluteUrl, string $label = 'Відкрити'): ?InlineKeyboardMarkup
     {
         return str_starts_with($absoluteUrl, 'https://')
-            ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make($label, url: $absoluteUrl))
+            ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton($label, url: $absoluteUrl))
             : null;
     }
 }

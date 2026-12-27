@@ -35,13 +35,13 @@ class SupplyMenu
      */
     public static function keyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
-            ->addRow(InlineKeyboardButton::make('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST))
+        return new InlineKeyboardMarkup()
+            ->addRow(new InlineKeyboardButton('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST))
             ->addRow(
-                InlineKeyboardButton::make('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
-                InlineKeyboardButton::make('📋 Усі заявки', callback_data: SupplyCallback::ALL_REQUESTS),
+                new InlineKeyboardButton('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
+                new InlineKeyboardButton('📋 Усі заявки', callback_data: SupplyCallback::ALL_REQUESTS),
             )
-            ->addRow(InlineKeyboardButton::make('🔐 Вхід у CRM', callback_data: SupplyCallback::CRM_LOGIN))
+            ->addRow(new InlineKeyboardButton('🔐 Вхід у CRM', callback_data: SupplyCallback::CRM_LOGIN))
             ->addRow(StartCommand::homeButton());
     }
 }
