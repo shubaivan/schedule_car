@@ -43,7 +43,7 @@ class DriverTrips
     {
         $user = $this->telegramUserService->getCurrentUser();
         $link = $user !== null ? $this->carDrivers->findOneByDriver($user) : null;
-        $back = InlineKeyboardMarkup::make()->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
+        $back = new InlineKeyboardMarkup()->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
 
         if ($link === null) {
             $this->screen->render(

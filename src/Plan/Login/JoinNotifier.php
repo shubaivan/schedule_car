@@ -46,14 +46,14 @@ final class JoinNotifier
             return;
         }
 
-        $keyboard = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ Затвердити', callback_data: PlanLoginBot::JOIN_APPROVE . $request->getId()),
-            InlineKeyboardButton::make('✖ Відхилити', callback_data: PlanLoginBot::JOIN_REJECT . $request->getId()),
+        $keyboard = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ Затвердити', callback_data: PlanLoginBot::JOIN_APPROVE . $request->getId()),
+            new InlineKeyboardButton('✖ Відхилити', callback_data: PlanLoginBot::JOIN_REJECT . $request->getId()),
         );
         $url = $this->url('/crm/admin/join/' . $request->getId());
 
         if (str_starts_with($url, 'https://')) {
-            $keyboard->addRow(InlineKeyboardButton::make('Відкрити в Плані (роль, відділ)', url: $url));
+            $keyboard->addRow(new InlineKeyboardButton('Відкрити в Плані (роль, відділ)', url: $url));
         }
 
         foreach ($this->deciders() as $admin) {
@@ -95,7 +95,7 @@ final class JoinNotifier
                     "🔗 %s підключив(ла) Telegram%s до Плану за своїм номером.\nЯкщо це не та людина — відкрийте картку й зверніться до неї.",
                     htmlspecialchars(PhoneFormat::named($user->shortName(), $user->getPhoneNumber())),
                     $username !== null ? ' (@' . htmlspecialchars($username) . ')' : '',
-                ), str_starts_with($this->url('/'), 'https://') ? InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('Картка в Плані', url: $this->url('/crm/staff/' . $user->getId()))) : null);
+                ), str_starts_with($this->url('/'), 'https://') ? new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('Картка в Плані', url: $this->url('/crm/staff/' . $user->getId()))) : null);
             }
         }
     }

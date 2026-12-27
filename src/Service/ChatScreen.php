@@ -5,6 +5,8 @@ namespace App\Service;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Properties\ParseMode;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
+use SergiX44\Nutgram\Telegram\Types\Message\InaccessibleMessage;
+use SergiX44\Nutgram\Telegram\Types\Message\Message;
 use Throwable;
 
 /**
@@ -44,7 +46,8 @@ class ChatScreen
         }
 
         $current = $this->currentId($bot);
-        $clicked = $bot->isCallbackQuery() ? $bot->callbackQuery()?->message?->message_id : null;
+        $message = $bot->isCallbackQuery() ? $bot->callbackQuery()?->message : null;
+        $clicked = $message instanceof Message || $message instanceof InaccessibleMessage ? $message->message_id : null;
 
         // Перемальовуємо на місці ЛИШЕ те повідомлення, кнопку якого щойно
         // натиснули, і лише якщо воно і є поточний екран. Усе інше — команда,

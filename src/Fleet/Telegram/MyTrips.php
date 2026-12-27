@@ -46,7 +46,7 @@ class MyTrips
         $sets = $this->repository->findUpcomingByUser($user, new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
 
         $lines = ['🚗 <b>Мої поїздки</b>'];
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if (! $sets) {
             $lines[] = '';
@@ -69,7 +69,7 @@ class MyTrips
                 $lines[] = '    ↳ ' . $this->formatter->escape($task);
             }
 
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 sprintf(
                     '✖️ %s %s · %s',
                     $this->formatter->day($set->getScheduledDateTime()),
@@ -81,7 +81,7 @@ class MyTrips
         }
 
         $markup
-            ->addRow(InlineKeyboardButton::make('➕ Забронювати', callback_data: FleetCallback::BOOK))
+            ->addRow(new InlineKeyboardButton('➕ Забронювати', callback_data: FleetCallback::BOOK))
             ->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
 
         $this->screen->render($bot, implode("\n", $lines), $markup);

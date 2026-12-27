@@ -185,8 +185,8 @@ class NewRequestConversation extends Conversation
         $this->render(
             $bot,
             'Коментар до заявки (для чого, куди привезти) — або пропустіть:',
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('Пропустити', callback_data: self::SKIP),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('Пропустити', callback_data: self::SKIP),
             ),
         );
 
@@ -247,8 +247,8 @@ class NewRequestConversation extends Conversation
      */
     private function render(Nutgram $bot, string $question, ?InlineKeyboardMarkup $markup = null): void
     {
-        $markup ??= InlineKeyboardMarkup::make();
-        $markup->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: SupplyCallback::CANCEL));
+        $markup ??= new InlineKeyboardMarkup();
+        $markup->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: SupplyCallback::CANCEL));
 
         $this->screen->render($bot, $this->summary() . "\n" . $question, $markup);
     }
@@ -313,11 +313,11 @@ class NewRequestConversation extends Conversation
 
     private function unitKeyboard(): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         foreach (Unit::cases() as $unit) {
-            $row[] = InlineKeyboardButton::make($unit->label(), callback_data: self::UNIT_PREFIX . $unit->value);
+            $row[] = new InlineKeyboardButton($unit->label(), callback_data: self::UNIT_PREFIX . $unit->value);
 
             if (count($row) === 4) {
                 $markup->addRow(...$row);
@@ -335,7 +335,7 @@ class NewRequestConversation extends Conversation
     /** Календарик на найближчі два тижні + «без терміну». */
     private function dateKeyboard(): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $day = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
         $row = [];
 
@@ -347,7 +347,7 @@ class NewRequestConversation extends Conversation
                 self::WEEKDAYS[(int) $day->format('N')],
             );
 
-            $row[] = InlineKeyboardButton::make($label, callback_data: self::DATE_PREFIX . $day->format('Y-m-d'));
+            $row[] = new InlineKeyboardButton($label, callback_data: self::DATE_PREFIX . $day->format('Y-m-d'));
 
             if (count($row) === self::DAYS_PER_ROW) {
                 $markup->addRow(...$row);
@@ -361,7 +361,7 @@ class NewRequestConversation extends Conversation
             $markup->addRow(...$row);
         }
 
-        $markup->addRow(InlineKeyboardButton::make('Без конкретного терміну', callback_data: self::NO_DATE));
+        $markup->addRow(new InlineKeyboardButton('Без конкретного терміну', callback_data: self::NO_DATE));
 
         return $markup;
     }

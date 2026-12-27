@@ -41,8 +41,8 @@ class AllRequests
             'Заявок поки немає.',
             [
                 [
-                    InlineKeyboardButton::make('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST),
-                    InlineKeyboardButton::make('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
+                    new InlineKeyboardButton('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST),
+                    new InlineKeyboardButton('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
                 ],
                 StartCommand::navRow(SupplyCallback::MENU, '⬅️ Постачання'),
             ],

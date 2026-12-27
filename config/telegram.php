@@ -67,7 +67,7 @@ $bot->onContact(ShareContact::class);
 $bot->onCallbackQueryData(AccessCallback::APPROVE_PREFIX . '{id}', AccessDecision::class);
 $bot->onCallbackQueryData(AccessCallback::REJECT_PREFIX . '{id}', AccessDecision::class);
 
-$bot->registerCommand(StartCommand::class);
+$bot->onCommand('start', StartCommand::class);
 
 $bot->onCallbackQueryData(StartCommand::MAIN_MENU, MainMenu::class);
 

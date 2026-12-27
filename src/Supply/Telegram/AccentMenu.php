@@ -36,10 +36,10 @@ class AccentMenu
         }
 
         $requestId = (int) $request->getId();
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         foreach (SupplyAccent::marks() as $accent) {
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 sprintf(
                     '%s %s%s',
                     $accent->emoji(),
@@ -51,13 +51,13 @@ class AccentMenu
         }
 
         if ($request->getAccent()->isSet()) {
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 '✖️ Прибрати мітку',
                 callback_data: SupplyCallback::mark($requestId, SupplyAccent::None->value),
             ));
         }
 
-        $markup->addRow(InlineKeyboardButton::make(
+        $markup->addRow(new InlineKeyboardButton(
             '⬅️ До заявки',
             callback_data: SupplyCallback::view($requestId),
         ));

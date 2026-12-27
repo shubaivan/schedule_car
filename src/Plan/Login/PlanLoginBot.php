@@ -110,7 +110,7 @@ final class PlanLoginBot
         }
 
         $attempt = $this->login->pendingFor($telegramId);
-        $this->say($bot, 'Дякуємо, номер отримано.', ReplyKeyboardRemove::make(true));
+        $this->say($bot, 'Дякуємо, номер отримано.', new ReplyKeyboardRemove(true));
 
         // Telegram уже прив'язаний до живої картки — номер не перевіряємо (міг змінитися).
         if ($me !== null && TelegramLink::isLinked($me) && ! TelegramLink::isStub($me)) {
@@ -298,10 +298,10 @@ final class PlanLoginBot
         }
         shuffle($codes);
 
-        $keyboard = InlineKeyboardMarkup::make()->addRow(...array_map(
-            fn (string $code) => InlineKeyboardButton::make($code, callback_data: self::CODE . $attempt->getId() . ':' . $code),
+        $keyboard = new InlineKeyboardMarkup()->addRow(...array_map(
+            fn (string $code) => new InlineKeyboardButton($code, callback_data: self::CODE . $attempt->getId() . ':' . $code),
             $codes,
-        ))->addRow(InlineKeyboardButton::make('🚫 Це не я', callback_data: self::NOT_ME . $attempt->getId()));
+        ))->addRow(new InlineKeyboardButton('🚫 Це не я', callback_data: self::NOT_ME . $attempt->getId()));
 
         $this->say($bot, sprintf(
             "🔐 %s, вхід у План з браузера%s.\n\nНатисніть код, який бачите на екрані входу.\n⚠️ Якщо вам це посилання <b>надіслали</b> або ви не входите зараз — натисніть «Це не я».",
@@ -343,7 +343,7 @@ final class PlanLoginBot
             "✅ Вхід підтверджено, %s.\nПоверніться у браузер — План відкриється сам.%s\n\nЯкщо це були не ви — натисніть «Це був не я».",
             htmlspecialchars($me->shortName()),
             self::origin($attempt),
-        ), InlineKeyboardMarkup::make()->addRow(InlineKeyboardButton::make('🚫 Це був не я', callback_data: self::NOT_ME . $attempt->getId())));
+        ), new InlineKeyboardMarkup()->addRow(new InlineKeyboardButton('🚫 Це був не я', callback_data: self::NOT_ME . $attempt->getId())));
     }
 
     /** Кнопка «Увійти в План» — одноразове посилання (15 хв) просто з бота, без сайту. */
@@ -409,8 +409,8 @@ final class PlanLoginBot
 
     public static function contactKeyboard(): ReplyKeyboardMarkup
     {
-        return ReplyKeyboardMarkup::make(resize_keyboard: true, one_time_keyboard: true)
-            ->addRow(KeyboardButton::make('📱 Поділитися номером', request_contact: true));
+        return new ReplyKeyboardMarkup(resize_keyboard: true, one_time_keyboard: true)
+            ->addRow(new KeyboardButton('📱 Поділитися номером', request_contact: true));
     }
 
     private function url(string $path): string

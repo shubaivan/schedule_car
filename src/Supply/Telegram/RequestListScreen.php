@@ -37,7 +37,7 @@ class RequestListScreen
         string $empty,
         array $extraRows = [],
     ): void {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if (! $requests) {
             $this->addRows($markup, $extraRows);
@@ -52,7 +52,7 @@ class RequestListScreen
         foreach ($requests as $request) {
             $lines[] = $this->formatter->line($request);
 
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 '№' . $request->getNumber(),
                 callback_data: SupplyCallback::view((int) $request->getId()),
             );

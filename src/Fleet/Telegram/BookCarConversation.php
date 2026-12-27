@@ -79,8 +79,8 @@ class BookCarConversation extends Conversation
             $this->screen->render(
                 $bot,
                 "🚗 <b>Бронювання</b>\n\nМашин ще немає — їх вносить керівник у розділі «Автопарк» у CRM.",
-                InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('⬅️ Автопарк', callback_data: FleetCallback::MENU),
+                new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('⬅️ Автопарк', callback_data: FleetCallback::MENU),
                 ),
             );
             $this->end();
@@ -88,11 +88,11 @@ class BookCarConversation extends Conversation
             return;
         }
 
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         foreach ($cars as $car) {
-            $row[] = InlineKeyboardButton::make($car->label(), callback_data: self::CAR_PREFIX . $car->getId());
+            $row[] = new InlineKeyboardButton($car->label(), callback_data: self::CAR_PREFIX . $car->getId());
 
             if (count($row) === 2) {
                 $markup->addRow(...$row);
@@ -208,8 +208,8 @@ class BookCarConversation extends Conversation
         $this->render(
             $bot,
             'Що саме потрібно зробити? Напишіть коротко — це побачать усі в розкладі, наприклад: <i>відвезти арматуру</i>',
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('Пропустити', callback_data: self::SKIP),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('Пропустити', callback_data: self::SKIP),
             ),
         );
         $this->next('readTask');
@@ -379,11 +379,11 @@ class BookCarConversation extends Conversation
 
     private function hourKeyboard(DateTimeImmutable $day): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         foreach ($this->freeHours($day) as $hour) {
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 sprintf('%02d:00', $hour),
                 callback_data: self::HOUR_PREFIX . $hour,
             );
@@ -398,7 +398,7 @@ class BookCarConversation extends Conversation
             $markup->addRow(...$row);
         }
 
-        $markup->addRow(InlineKeyboardButton::make('⬅️ Інший день', callback_data: FleetCallback::BOOK));
+        $markup->addRow(new InlineKeyboardButton('⬅️ Інший день', callback_data: FleetCallback::BOOK));
 
         return $markup;
     }
@@ -406,13 +406,13 @@ class BookCarConversation extends Conversation
     private function dayKeyboard(): InlineKeyboardMarkup
     {
         $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         for ($i = 0; $i < self::DAYS_OFFERED; ++$i) {
             $day = (clone $today)->modify(sprintf('+%d days', $i));
 
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 $this->formatter->day($day),
                 callback_data: self::DAY_PREFIX . $day->format('Y-m-d'),
             );
@@ -442,8 +442,8 @@ class BookCarConversation extends Conversation
     /** Форма перемальовує екран, тож «Скасувати» є на кожному кроці. */
     private function render(Nutgram $bot, string $question, ?InlineKeyboardMarkup $markup = null): void
     {
-        $markup ??= InlineKeyboardMarkup::make();
-        $markup->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: FleetCallback::FORM_CANCEL));
+        $markup ??= new InlineKeyboardMarkup();
+        $markup->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: FleetCallback::FORM_CANCEL));
 
         $this->screen->render($bot, $this->summary() . "\n" . $question, $markup);
     }

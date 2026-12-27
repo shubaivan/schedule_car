@@ -7,6 +7,7 @@ use App\EventSubscriber\RequestSubscriber;
 use App\Service\TeamChat;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
+use SergiX44\Nutgram\Configuration;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\RunningMode\Fake;
 use SergiX44\Nutgram\Testing\FakeNutgram;
@@ -95,7 +96,7 @@ class TeamChatTest extends KernelTestCase
 
     public function testBotKeepsQuietInTheGroup(): void
     {
-        $bot = Nutgram::fake();
+        $bot = Nutgram::fake(config: new Configuration(container: self::getContainer()));
 
         (static function (Nutgram $bot): void {
             require dirname(__DIR__, 2) . '/config/telegram.php';

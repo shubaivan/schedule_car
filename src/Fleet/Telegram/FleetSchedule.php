@@ -180,18 +180,18 @@ class FleetSchedule
 
     private function markup(int $offsetDays): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
+        return new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '⬅️ Тиждень назад',
                     callback_data: FleetCallback::schedule($offsetDays - self::DAYS),
                 ),
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     'Тиждень вперед ➡️',
                     callback_data: FleetCallback::schedule($offsetDays + self::DAYS),
                 ),
             )
-            ->addRow(InlineKeyboardButton::make('➕ Забронювати', callback_data: FleetCallback::BOOK))
+            ->addRow(new InlineKeyboardButton('➕ Забронювати', callback_data: FleetCallback::BOOK))
             ->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
     }
 

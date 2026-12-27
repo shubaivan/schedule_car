@@ -36,7 +36,7 @@ class ShareContact
 
         $bot->sendMessage(
             text: 'Дякуємо, номер отримано.',
-            reply_markup: ReplyKeyboardRemove::make(true),
+            reply_markup: new ReplyKeyboardRemove(true),
         );
 
         $this->accessService->registerPhone($user, (string) $contact->phone_number);
@@ -45,7 +45,7 @@ class ShareContact
     /** Клавіатура-прохання поділитись номером. */
     public static function keyboard(): ReplyKeyboardMarkup
     {
-        return ReplyKeyboardMarkup::make(resize_keyboard: true, one_time_keyboard: true)
-            ->addRow(KeyboardButton::make('📱 Поділитись номером', request_contact: true));
+        return new ReplyKeyboardMarkup(resize_keyboard: true, one_time_keyboard: true)
+            ->addRow(new KeyboardButton('📱 Поділитись номером', request_contact: true));
     }
 }
