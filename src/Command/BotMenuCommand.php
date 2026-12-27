@@ -2,6 +2,8 @@
 
 namespace App\Command;
 
+use App\Plan\Telegram\PlanBot;
+use App\Plan\Telegram\PlanBotMode;
 use App\Service\FleetSection;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Command\BotCommand;
@@ -19,14 +21,14 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 #[AsCommand(name: 'bot:menu', description: 'Оновити меню команд бота в Telegram')]
 class BotMenuCommand extends Command
 {
-    private const COMMANDS = [
+    private const array COMMANDS = [
         'start' => 'Головне меню',
         'postachannia' => 'Постачання: заявки на матеріали',
         'avtopark' => 'Автопарк: розклад машин і бронювання',
         'crm' => 'Вхід у CRM (для менеджерів)',
     ];
 
-    public function __construct(private Nutgram $bot, private FleetSection $fleet)
+    public function __construct(private Nutgram $bot, private FleetSection $fleet, private ?PlanBotMode $plan = null)
     {
         parent::__construct();
     }
@@ -41,9 +43,14 @@ class BotMenuCommand extends Command
             ? self::COMMANDS
             : array_diff_key(self::COMMANDS, ['avtopark' => null]);
 
+        // Бот «Плану» лише сповіщає — у нього свої три команди.
+        if ($this->plan?->enabled()) {
+            $list = PlanBot::COMMANDS;
+        }
+
         $commands = [];
         foreach ($list as $command => $description) {
-            $commands[] = BotCommand::make($command, $description);
+            $commands[] = new BotCommand($command, $description);
         }
 
         // Scope обов'язковий: із null Telegram відповідає «BotCommandScope must be an Object».

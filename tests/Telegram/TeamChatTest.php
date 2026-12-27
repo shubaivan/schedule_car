@@ -7,6 +7,7 @@ use App\EventSubscriber\RequestSubscriber;
 use App\Service\TeamChat;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
+use SergiX44\Nutgram\Configuration;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\RunningMode\Fake;
 use SergiX44\Nutgram\Testing\FakeNutgram;
@@ -42,7 +43,7 @@ class TeamChatTest extends KernelTestCase
     {
         $bot = Nutgram::fake();
 
-        (new TeamChat($bot, new NullLogger(), '', '3', '4', '7'))->post(TeamChat::SUPPLY, 'заявка');
+        new TeamChat($bot, new NullLogger(), '', '3', '4', '7')->post(TeamChat::SUPPLY, 'заявка');
 
         self::assertSame([], $this->sent($bot));
     }
@@ -51,7 +52,7 @@ class TeamChatTest extends KernelTestCase
     {
         $bot = Nutgram::fake();
 
-        (new TeamChat($bot, new NullLogger(), '-100', 'abc', '', ''))->post(TeamChat::SUPPLY, 'заявка');
+        new TeamChat($bot, new NullLogger(), '-100', 'abc', '', '')->post(TeamChat::SUPPLY, 'заявка');
 
         $sent = $this->sent($bot);
         self::assertCount(1, $sent);
@@ -65,7 +66,7 @@ class TeamChatTest extends KernelTestCase
         $em->beginTransaction();
 
         try {
-            $user = (new TelegramUser())->setTelegramId('team-' . uniqid())->setFirstName('Іван')->setChatId('555');
+            $user = new TelegramUser()->setPlanFullAccess(true)->setTelegramId('team-' . uniqid())->setFirstName('Іван')->setChatId('555');
             $em->persist($user);
             $em->flush();
 
@@ -95,7 +96,7 @@ class TeamChatTest extends KernelTestCase
 
     public function testBotKeepsQuietInTheGroup(): void
     {
-        $bot = Nutgram::fake();
+        $bot = Nutgram::fake(config: new Configuration(container: self::getContainer()));
 
         (static function (Nutgram $bot): void {
             require dirname(__DIR__, 2) . '/config/telegram.php';

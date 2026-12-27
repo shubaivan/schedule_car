@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** API довідника постачальників. */
 class SupplierApiTest extends WebTestCase
 {
-    private const MARKER = 'Тест-Постачальник';
+    private const string MARKER = 'Тест-Постачальник';
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
@@ -27,6 +27,8 @@ class SupplierApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(Supplier::class)->findAll() as $supplier) {
             if (str_contains($supplier->getName(), self::MARKER)) {
                 $this->em->remove($supplier);
@@ -143,7 +145,7 @@ class SupplierApiTest extends WebTestCase
 
     private function login(): void
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('supplier-api-' . uniqid())
             ->setFirstName(self::MARKER)
             ->setSupplyRole(SupplyRole::Manager);

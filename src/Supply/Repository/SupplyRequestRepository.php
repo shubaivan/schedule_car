@@ -4,14 +4,16 @@ namespace App\Supply\Repository;
 
 use App\Entity\TelegramUser;
 use App\Supply\Entity\Department;
+use App\Supply\Entity\SupplyComment;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Enum\SupplyStatus;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\ORM\Tools\Pagination\Paginator;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<SupplyRequest>
@@ -70,8 +72,8 @@ class SupplyRequestRepository extends ServiceEntityRepository
             "CASE r.accent WHEN 'red' THEN 0 WHEN 'yellow' THEN 1 WHEN 'green' THEN 2 ELSE 3 END AS HIDDEN accent_rank",
         );
 
-        $qb->orderBy('accent_rank', 'ASC')
-            ->addOrderBy('r.created_at', 'DESC')
+        $qb->orderBy('accent_rank', SortDirection::Ascending)
+            ->addOrderBy('r.created_at', SortDirection::Descending)
             ->setFirstResult(($page - 1) * $limit)
             ->setMaxResults($limit);
 
@@ -116,7 +118,7 @@ class SupplyRequestRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('r')
             ->andWhere('r.author = :author')
             ->setParameter('author', $author)
-            ->orderBy('r.created_at', 'DESC')
+            ->orderBy('r.created_at', SortDirection::Descending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -139,9 +141,9 @@ class SupplyRequestRepository extends ServiceEntityRepository
             ->andWhere('r.needBy IS NOT NULL')
             ->andWhere('r.needBy < :today')
             ->andWhere('r.status IN (:open)')
-            ->setParameter('today', new DateTime('today', new DateTimeZone('Europe/Kyiv')))
+            ->setParameter('today', new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')))
             ->setParameter('open', SupplyStatus::openCases())
-            ->orderBy('r.needBy', 'ASC');
+            ->orderBy('r.needBy', SortDirection::Ascending);
 
         if (! $includeReminded) {
             $qb->andWhere('r.overdueNotifiedAt IS NULL OR r.overdueNotifiedAt < r.needBy');
@@ -184,8 +186,14 @@ class SupplyRequestRepository extends ServiceEntityRepository
             $qb->andWhere('r.needBy IS NOT NULL')
                 ->andWhere('r.needBy < :today')
                 ->andWhere('r.status IN (:openForOverdue)')
-                ->setParameter('today', new DateTime('today', new DateTimeZone('Europe/Kyiv')))
+                ->setParameter('today', new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')))
                 ->setParameter('openForOverdue', SupplyStatus::openCases());
+        }
+
+        // Видимість «Плану» (SupplyVisibility): лише заявки, де людина автор або писала коментар.
+        if (! empty($filters['visibleTo'])) {
+            $qb->andWhere('(IDENTITY(r.author) = :visibleTo OR EXISTS (SELECT 1 FROM ' . SupplyComment::class . ' vc WHERE vc.request = r AND IDENTITY(vc.author) = :visibleTo))')
+                ->setParameter('visibleTo', (int) $filters['visibleTo']);
         }
 
         if (! empty($filters['query'])) {

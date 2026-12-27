@@ -7,7 +7,7 @@ use App\Repository\ScheduledSetRepository;
 use App\Service\ChatScreen;
 use App\Service\TelegramUserService;
 use App\Telegram\Start\Command\StartCommand;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -43,10 +43,10 @@ class MyTrips
             return;
         }
 
-        $sets = $this->repository->findUpcomingByUser($user, new DateTime('today', new DateTimeZone('Europe/Kyiv')));
+        $sets = $this->repository->findUpcomingByUser($user, new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
 
         $lines = ['🚗 <b>Мої поїздки</b>'];
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if (! $sets) {
             $lines[] = '';
@@ -69,7 +69,7 @@ class MyTrips
                 $lines[] = '    ↳ ' . $this->formatter->escape($task);
             }
 
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 sprintf(
                     '✖️ %s %s · %s',
                     $this->formatter->day($set->getScheduledDateTime()),
@@ -81,7 +81,7 @@ class MyTrips
         }
 
         $markup
-            ->addRow(InlineKeyboardButton::make('➕ Забронювати', callback_data: FleetCallback::BOOK))
+            ->addRow(new InlineKeyboardButton('➕ Забронювати', callback_data: FleetCallback::BOOK))
             ->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
 
         $this->screen->render($bot, implode("\n", $lines), $markup);

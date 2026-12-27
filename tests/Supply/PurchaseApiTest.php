@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** API закупівель: як менеджер із CRM закриває заявку покупкою. */
 class PurchaseApiTest extends WebTestCase
 {
-    private const MARKER = 'Тест-Закупівля';
+    private const string MARKER = 'Тест-Закупівля';
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
@@ -32,6 +32,8 @@ class PurchaseApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findBy(['first_name' => self::MARKER]) as $user) {
             foreach ($this->em->getRepository(SupplyRequest::class)->findBy(['author' => $user]) as $request) {
                 $this->em->remove($request);
@@ -195,7 +197,7 @@ class PurchaseApiTest extends WebTestCase
 
     private function user(SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('purchase-api-' . uniqid())
             ->setFirstName(self::MARKER)
             ->setSupplyRole($role);

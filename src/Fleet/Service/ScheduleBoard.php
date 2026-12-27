@@ -8,7 +8,7 @@ use App\Entity\TelegramUser;
 use App\Repository\CarDriverRepository;
 use App\Repository\CarRepository;
 use App\Repository\ScheduledSetRepository;
-use DateTime;
+use DateTimeImmutable;
 
 /**
  * Джерело даних для календаря завантаження — одне на бот і на CRM.
@@ -29,7 +29,7 @@ class ScheduleBoard
     /**
      * @return array{cars: Car[], drivers: array<int, TelegramUser[]>, sets: ScheduledSet[]}
      */
-    public function between(DateTime $from, DateTime $to): array
+    public function between(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         return [
             'cars' => $this->cars->findBy(['active' => true], ['carNumber' => 'ASC']),

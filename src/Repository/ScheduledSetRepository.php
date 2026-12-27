@@ -6,9 +6,10 @@ use App\Entity\Car;
 use App\Entity\ScheduledSet;
 use App\Entity\TelegramUser;
 use App\Service\KyivTime;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<ScheduledSet>
@@ -45,15 +46,15 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findBetween(DateTime $from, DateTime $to): array
+    public function findBetween(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.car', 'c')->addSelect('c')
             ->leftJoin('s.telegramUserId', 'u')->addSelect('u')
             ->andWhere('s.scheduledAt >= :from')->setParameter('from', $from)
             ->andWhere('s.scheduledAt < :to')->setParameter('to', $to)
-            ->orderBy('s.scheduledAt', 'ASC')
-            ->addOrderBy('c.carNumber', 'ASC')
+            ->orderBy('s.scheduledAt', SortDirection::Ascending)
+            ->addOrderBy('c.carNumber', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }
@@ -63,13 +64,13 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findUpcomingByCar(Car $car, DateTime $since): array
+    public function findUpcomingByCar(Car $car, DateTimeImmutable $since): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.telegramUserId', 'u')->addSelect('u')
             ->andWhere('s.car = :car')->setParameter('car', $car)
             ->andWhere('s.scheduledAt >= :since')->setParameter('since', $since)
-            ->orderBy('s.scheduledAt', 'ASC')
+            ->orderBy('s.scheduledAt', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }
@@ -79,13 +80,13 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findUpcomingByUser(TelegramUser $user, DateTime $since): array
+    public function findUpcomingByUser(TelegramUser $user, DateTimeImmutable $since): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.car', 'c')->addSelect('c')
             ->andWhere('s.telegramUserId = :user')->setParameter('user', $user)
             ->andWhere('s.scheduledAt >= :since')->setParameter('since', $since)
-            ->orderBy('s.scheduledAt', 'ASC')
+            ->orderBy('s.scheduledAt', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

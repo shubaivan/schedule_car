@@ -2,7 +2,7 @@
 
 namespace App\Service;
 
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 
 /**
@@ -11,16 +11,16 @@ use DateTimeZone;
  */
 final class KyivTime
 {
-    public const ZONE = 'Europe/Kyiv';
+    public const string ZONE = 'Europe/Kyiv';
 
-    public static function now(): DateTime
+    public static function now(): DateTimeImmutable
     {
-        return new DateTime('now', new DateTimeZone(self::ZONE));
+        return new DateTimeImmutable('now', new DateTimeZone(self::ZONE));
     }
 
-    public static function today(): DateTime
+    public static function today(): DateTimeImmutable
     {
-        return new DateTime('today', new DateTimeZone(self::ZONE));
+        return new DateTimeImmutable('today', new DateTimeZone(self::ZONE));
     }
 
     public static function zone(): DateTimeZone

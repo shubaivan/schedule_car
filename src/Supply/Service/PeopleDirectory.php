@@ -14,6 +14,9 @@ use App\Supply\Entity\SupplyStatusLog;
 use App\Supply\Enum\SupplyRole;
 use App\Supply\Exception\SupplyException;
 use App\Supply\Repository\DepartmentRepository;
+use App\Tasks\Entity\Task;
+use App\Tasks\Entity\TaskMember;
+use App\Tasks\Entity\TaskMessage;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -71,6 +74,12 @@ class PeopleDirectory
         }
 
         if (array_key_exists('departmentId', $fields)) {
+            // Свій відділ — лише тому, хто бачить усі задачі (або суперадміну): задача з відділом
+            // додає всіх його людей учасниками, тож перенос себе відкривав би чужі задачі.
+            if ($user->getId() === $by->getId() && ! $by->seesAllTasks()) {
+                throw new SupplyException('Свій підрозділ змінює адміністратор.');
+            }
+
             $department = $fields['departmentId'] !== null
                 ? $this->departments->find((int) $fields['departmentId'])
                 : null;
@@ -173,6 +182,10 @@ class PeopleDirectory
             SupplyStatusLog::class => 'author',
             ScheduledSet::class => 'telegramUserId',
             CarDriver::class => 'driver',
+            // Задачі (зокрема перенесені з Planfix) — без людини лишилися б без автора/учасника.
+            Task::class => 'creator',
+            TaskMember::class => 'user',
+            TaskMessage::class => 'author',
         ];
 
         foreach ($entities as $class => $field) {
@@ -198,6 +211,12 @@ class PeopleDirectory
         // зняти того, хто його призначив.
         if ($target->getSupplyRole() === SupplyRole::Admin && $by->getSupplyRole() !== SupplyRole::Admin) {
             throw new SupplyException('Картку адміністратора змінює лише адміністратор.');
+        }
+
+        // Суперадміна, адміністратора й системного адміністратора «Плану» розділ заявок не чіпає:
+        // інакше менеджер постачання заблокував би їх (і останнього суперадміна) повз «Ролі й доступ».
+        if ($target->getId() !== $by->getId() && ($target->isSuperadmin() || $target->managesRoles()) && ! $by->isSuperadmin()) {
+            throw new SupplyException('Картку адміністратора «Плану» змінює суперадміністратор на сторінці «Ролі й доступ».');
         }
     }
 

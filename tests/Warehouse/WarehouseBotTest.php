@@ -13,7 +13,7 @@ use App\Warehouse\Service\RecordMovement;
 use App\Warehouse\Service\WarehouseCards;
 use App\Warehouse\Service\WarehouseSection;
 use App\Warehouse\Telegram\WarehouseCallback;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -59,18 +59,18 @@ class WarehouseBotTest extends KernelTestCase
         $item->setPurchasePrice('4800.00');
 
         $record = self::getContainer()->get(RecordMovement::class);
-        $record(MovementType::Receipt, new DateTime('2026-09-01'), null, $warehouse, [['item' => $item, 'quantity' => 1]], $manager);
-        $record(MovementType::Shipment, new DateTime('2026-09-10'), $warehouse, $site, [['item' => $item, 'quantity' => 1]], $manager);
+        $record(MovementType::Receipt, new DateTimeImmutable('2026-09-01'), null, $warehouse, [['item' => $item, 'quantity' => 1]], $manager);
+        $record(MovementType::Shipment, new DateTimeImmutable('2026-09-10'), $warehouse, $site, [['item' => $item, 'quantity' => 1]], $manager);
 
         $cards = self::getContainer()->get(WarehouseCards::class);
-        $forWorker = $cards->item($item, false, new DateTime('2026-09-26'));
+        $forWorker = $cards->item($item, false, new DateTimeImmutable('2026-09-26'));
 
         self::assertStringContainsString('ЖК Сонячний-Тест (ТОВ Будінвест-Тест)', $forWorker);
         self::assertStringContainsString('з 10.09.2026 (16 діб)', $forWorker);
         self::assertStringContainsString('Розміри: 1200×600', $forWorker);
         self::assertStringNotContainsString('4 800', $forWorker, 'робітнику без цін');
 
-        $forManager = $cards->item($item, true, new DateTime('2026-09-26'));
+        $forManager = $cards->item($item, true, new DateTimeImmutable('2026-09-26'));
         self::assertStringContainsString('ціна 4 800,00 грн', $forManager);
         self::assertStringContainsString('оренда 25,00 грн/доба', $forManager);
     }
@@ -83,8 +83,8 @@ class WarehouseBotTest extends KernelTestCase
         $locks = $this->item(Tracking::Bulk, 'Замок клиновий');
 
         $record = self::getContainer()->get(RecordMovement::class);
-        $record(MovementType::Receipt, new DateTime(), null, $warehouse, [['item' => $locks, 'quantity' => 300]], $manager);
-        $record(MovementType::Transfer, new DateTime(), $warehouse, $site, [['item' => $locks, 'quantity' => 100]], $manager);
+        $record(MovementType::Receipt, new DateTimeImmutable(), null, $warehouse, [['item' => $locks, 'quantity' => 300]], $manager);
+        $record(MovementType::Transfer, new DateTimeImmutable(), $warehouse, $site, [['item' => $locks, 'quantity' => 100]], $manager);
 
         $card = self::getContainer()->get(WarehouseCards::class)->item($locks, false);
 
@@ -100,7 +100,7 @@ class WarehouseBotTest extends KernelTestCase
         self::assertTrue($section->inMenuFor($this->person(SupplyRole::Manager)));
         self::assertTrue($section->inMenuFor($this->person(SupplyRole::Director)));
         self::assertFalse($section->inMenuFor($this->person(SupplyRole::Worker)));
-        self::assertFalse((new WarehouseSection(false))->inMenuFor($this->person(SupplyRole::Admin)));
+        self::assertFalse(new WarehouseSection(false)->inMenuFor($this->person(SupplyRole::Admin)));
 
         $callbacks = [];
 
@@ -137,7 +137,7 @@ class WarehouseBotTest extends KernelTestCase
             'application/pdf',
         );
 
-        $command = new CommandTester((new Application(self::$kernel))->find('supply:drive-sync'));
+        $command = new CommandTester(new Application(self::$kernel)->find('supply:drive-sync'));
         $command->execute([]);
 
         self::assertSame(0, $command->getStatusCode());

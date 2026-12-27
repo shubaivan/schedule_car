@@ -18,7 +18,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 class RequestListScreen
 {
     /** Номери заявок трицифрові, тож три кнопки в ряд читаються без переносів. */
-    private const BUTTONS_PER_ROW = 3;
+    private const int BUTTONS_PER_ROW = 3;
 
     public function __construct(
         private RequestFormatter $formatter,
@@ -37,7 +37,7 @@ class RequestListScreen
         string $empty,
         array $extraRows = [],
     ): void {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if (! $requests) {
             $this->addRows($markup, $extraRows);
@@ -52,7 +52,7 @@ class RequestListScreen
         foreach ($requests as $request) {
             $lines[] = $this->formatter->line($request);
 
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 '№' . $request->getNumber(),
                 callback_data: SupplyCallback::view((int) $request->getId()),
             );

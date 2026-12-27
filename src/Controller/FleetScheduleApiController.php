@@ -5,7 +5,7 @@ namespace App\Controller;
 use App\Entity\ScheduledSet;
 use App\Entity\TelegramUser;
 use App\Fleet\Service\ScheduleBoard;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -25,9 +25,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 class FleetScheduleApiController extends AbstractController
 {
     /** Скільки днів віддаємо за раз, якщо не попросили інакше. */
-    private const DEFAULT_DAYS = 7;
+    private const int DEFAULT_DAYS = 7;
     /** Стеля вікна: рік сіткою ніхто не читає, а вибірка була б важкою. */
-    private const MAX_DAYS = 31;
+    private const int MAX_DAYS = 31;
 
     public function __construct(
         private ScheduleBoard $board,
@@ -74,20 +74,20 @@ class FleetScheduleApiController extends AbstractController
     }
 
     /** Початок вікна: або переданий день, або сьогодні за Києвом. */
-    private function from(Request $request): DateTime
+    private function from(Request $request): DateTimeImmutable
     {
         $kyiv = new DateTimeZone('Europe/Kyiv');
         $raw = trim((string) $request->query->get('from', ''));
 
         if ($raw !== '') {
-            $parsed = DateTime::createFromFormat('Y-m-d H:i:s', $raw . ' 00:00:00', $kyiv);
+            $parsed = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $raw . ' 00:00:00', $kyiv);
 
             if ($parsed !== false) {
                 return $parsed;
             }
         }
 
-        return new DateTime('today', $kyiv);
+        return new DateTimeImmutable('today', $kyiv);
     }
 
     private function trip(ScheduledSet $set): array

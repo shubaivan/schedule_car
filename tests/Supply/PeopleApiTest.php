@@ -22,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class PeopleApiTest extends WebTestCase
 {
-    private const PREFIX = 'people-test-';
+    private const string PREFIX = 'people-test-';
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
@@ -35,6 +35,8 @@ class PeopleApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findAll() as $user) {
             if (! str_starts_with((string) $user->getTelegramId(), self::PREFIX)) {
                 continue;
@@ -190,7 +192,7 @@ class PeopleApiTest extends WebTestCase
 
     private function department(): Department
     {
-        $department = (new Department())->setName('Дільниця ' . uniqid());
+        $department = new Department()->setName('Дільниця ' . uniqid());
 
         $this->em->persist($department);
         $this->em->flush();
@@ -200,7 +202,7 @@ class PeopleApiTest extends WebTestCase
 
     private function user(SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId(self::PREFIX . uniqid())
             ->setFirstName('Тест-Люди')
             ->setPhoneNumber('38050' . random_int(1000000, 9999999))

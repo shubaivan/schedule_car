@@ -5,6 +5,7 @@ namespace App\Service;
 use App\Entity\Car;
 use App\Entity\TelegramUser;
 use App\Enum\AccessStatus;
+use App\Plan\People\PhoneFormat;
 use App\Repository\TelegramUserRepository;
 use App\Telegram\Access\AccessCallback;
 use App\Telegram\Start\Command\StartCommand;
@@ -64,9 +65,9 @@ class AccessNotifier
             $this->escape($user->getPhoneNumber() ?? '—'),
         );
 
-        $markup = InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✅ Підтвердити', callback_data: AccessCallback::approve((int) $user->getId())),
-            InlineKeyboardButton::make('⛔ Відхилити', callback_data: AccessCallback::reject((int) $user->getId())),
+        $markup = new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✅ Підтвердити', callback_data: AccessCallback::approve((int) $user->getId())),
+            new InlineKeyboardButton('⛔ Відхилити', callback_data: AccessCallback::reject((int) $user->getId())),
         );
 
         foreach ($managers as $manager) {
@@ -94,7 +95,7 @@ class AccessNotifier
         return sprintf(
             '%s %s — %s',
             $status === AccessStatus::Approved ? '✅' : '⛔',
-            $this->escape($user->displayName()),
+            $this->escape(PhoneFormat::named($user->displayName(), $user->getPhoneNumber())),
             $status->label(),
         );
     }

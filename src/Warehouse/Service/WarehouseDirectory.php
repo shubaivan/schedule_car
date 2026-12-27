@@ -18,7 +18,7 @@ use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Exception\WarehouseException;
 use App\Warehouse\Repository\WhCategoryRepository;
 use App\Warehouse\Repository\WhItemRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -77,6 +77,13 @@ class WarehouseDirectory
             ->setPurchasedAt($this->date($data['purchasedAt'] ?? null))
             ->setRentalRate($this->money($data['rentalRate'] ?? null, 'Ставка оренди'))
             ->setAttributes($this->attributes($data));
+
+        // Поріг — лише для «кількістю» і лише коли форма його надіслала (Twig-склад поля не має).
+        if ($tracking === Tracking::Unit) {
+            $item->setMinQuantity(null);
+        } elseif (array_key_exists('minQuantity', $data)) {
+            $item->setMinQuantity($this->minQuantity($data['minQuantity']));
+        }
 
         $state = ItemState::tryFrom((string) ($data['state'] ?? ''));
 
@@ -388,6 +395,21 @@ class WarehouseDirectory
         return $value === '' ? null : $value;
     }
 
+    private function minQuantity(mixed $value): ?int
+    {
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        if (! ctype_digit($value) || (int) $value > 1_000_000_000) {
+            throw new WarehouseException('Мінімальний залишок — ціле число від 0, наприклад 50.');
+        }
+
+        return (int) $value;
+    }
+
     private function money(mixed $value, string $field): ?string
     {
         $value = str_replace([',', ' ', ' '], ['.', '', ''], trim((string) $value));
@@ -403,7 +425,7 @@ class WarehouseDirectory
         return number_format((float) $value, 2, '.', '');
     }
 
-    private function date(mixed $value): ?DateTime
+    private function date(mixed $value): ?DateTimeImmutable
     {
         $value = trim((string) $value);
 
@@ -411,7 +433,7 @@ class WarehouseDirectory
             return null;
         }
 
-        $date = DateTime::createFromFormat('!Y-m-d', $value);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         if ($date === false) {
             throw new WarehouseException('Дата — у форматі РРРР-ММ-ДД.');

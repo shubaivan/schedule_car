@@ -8,7 +8,7 @@ use App\Repository\ScheduledSetRepository;
 use App\Service\ChatScreen;
 use App\Service\TelegramUserService;
 use App\Telegram\Start\Command\StartCommand;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -43,7 +43,7 @@ class DriverTrips
     {
         $user = $this->telegramUserService->getCurrentUser();
         $link = $user !== null ? $this->carDrivers->findOneByDriver($user) : null;
-        $back = InlineKeyboardMarkup::make()->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
+        $back = new InlineKeyboardMarkup()->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
 
         if ($link === null) {
             $this->screen->render(
@@ -56,7 +56,7 @@ class DriverTrips
         }
 
         $car = $link->getCar();
-        $sets = $this->repository->findUpcomingByCar($car, new DateTime('today', new DateTimeZone('Europe/Kyiv')));
+        $sets = $this->repository->findUpcomingByCar($car, new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
 
         $lines = [sprintf('🚚 <b>Мої рейси</b> — %s', $this->formatter->escape($car->label()))];
 

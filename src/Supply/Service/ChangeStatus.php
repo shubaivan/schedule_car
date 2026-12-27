@@ -3,24 +3,28 @@
 namespace App\Supply\Service;
 
 use App\Entity\TelegramUser;
+use App\Plan\Event\StatusEvent;
+use App\Plan\EventStore\PlanEventRecorder;
+use App\Plan\Subject\SubjectRef;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Entity\SupplyStatusLog;
 use App\Supply\Enum\SupplyStatus;
 use App\Supply\Exception\SupplyException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * Зміна статусу заявки: перевірка переходу, аудит і сповіщення заявника —
- * усе в одному місці, щоб жоден етап життєвого циклу не пройшов повз автора.
+ * Зміна статусу заявки: перевірка переходу, аудит і подія для сповіщення
+ * заявника — усе в одному місці, щоб жоден етап життєвого циклу не пройшов
+ * повз автора (Telegram шле SupplyNotificationListener).
  */
 class ChangeStatus
 {
     public function __construct(
         private EntityManagerInterface $em,
-        private SupplyNotifier $notifier,
+        private PlanEventRecorder $events,
         private LoggerInterface $logger,
     ) {
     }
@@ -31,7 +35,22 @@ class ChangeStatus
         ?TelegramUser $by = null,
         ?string $comment = null,
     ): SupplyRequest {
+        // Рядок заявки — під блокуванням, статус перечитано: подвійний тап у боті чи
+        // «Погодити» і «Відхилити» двох директорів не запишуть два переходи з одного «from».
+        return $this->events->transactional(fn () => $this->change($request, $to, $by, $comment));
+    }
+
+    private function change(SupplyRequest $request, SupplyStatus $to, ?TelegramUser $by, ?string $comment): SupplyRequest
+    {
         $from = $request->getStatus();
+
+        if ($request->getId() !== null) {
+            $current = $this->em->getConnection()->fetchOne('SELECT status FROM supply_request WHERE id = ? FOR UPDATE', [(int) $request->getId()]);
+
+            if ($current !== false && $current !== $from->value) {
+                throw new SupplyException(sprintf('Статус заявки щойно змінили: «%s». Оновіть картку.', SupplyStatus::tryFrom((string) $current)?->label() ?? $current));
+            }
+        }
 
         if ($from === $to) {
             throw new SupplyException(sprintf('Заявка вже має статус «%s».', $to->label()));
@@ -68,10 +87,10 @@ class ChangeStatus
 
         $request->setStatus($to);
         $request->setClosedAt($to->isFinal() || $to === SupplyStatus::Rejected
-            ? new DateTime('now', new DateTimeZone('Europe/Kyiv'))
+            ? new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))
             : null);
 
-        $log = (new SupplyStatusLog())
+        $log = new SupplyStatusLog()
             ->setStatusFrom($from)
             ->setStatusTo($to)
             ->setAuthor($by)
@@ -80,7 +99,22 @@ class ChangeStatus
         $request->addStatusLog($log);
 
         $this->em->persist($log);
-        $this->em->flush();
+
+        $this->events->transactional(function () use ($request, $log, $from, $to, $by, $comment): void {
+            $this->em->flush();
+
+            // Одна зміна — один рядок журналу; тип за переходом (погодження / закриття / решта).
+            $this->events->record(StatusEvent::for(
+                SubjectRef::supply((int) $request->getId()),
+                $by?->getId(),
+                $from->value,
+                $to->value,
+                closes: $to->isFinal() || $to === SupplyStatus::Rejected,
+                asksApproval: $to === SupplyStatus::Approval,
+                comment: $comment,
+                refId: $log->getId(),
+            ));
+        });
 
         $this->logger->info('supply: зміна статусу заявки', [
             'number' => $request->getNumber(),
@@ -88,8 +122,6 @@ class ChangeStatus
             'to' => $to->value,
             'by' => $by?->displayName(),
         ]);
-
-        $this->notifier->statusChanged($request, $log);
 
         return $request;
     }

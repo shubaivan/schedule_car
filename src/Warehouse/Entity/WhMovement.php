@@ -7,11 +7,12 @@ use App\Entity\TelegramUser;
 use App\Supply\Entity\Supplier;
 use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Repository\WhMovementRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use SortDirection;
 
 /**
  * Один рух майна за одним документом: «відвантажили 40 щитів і 200 замків
@@ -24,6 +25,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'wh_movement')]
 #[ORM\Index(name: 'wh_movement_from_idx', columns: ['from_site_id'])]
 #[ORM\Index(name: 'wh_movement_to_idx', columns: ['to_site_id'])]
+#[ORM\Index(name: 'wh_movement_occurred_idx', columns: ['occurred_at'])]
 #[ORM\HasLifecycleCallbacks]
 class WhMovement
 {
@@ -38,8 +40,8 @@ class WhMovement
     private MovementType $type = MovementType::Receipt;
 
     /** Дата за документом, а не дата внесення в систему. */
-    #[ORM\Column(name: 'occurred_at', type: Types::DATE_MUTABLE, nullable: false)]
-    private DateTime $occurredAt;
+    #[ORM\Column(name: 'occurred_at', type: Types::DATE_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $occurredAt;
 
     #[ORM\ManyToOne(targetEntity: WhSite::class)]
     #[ORM\JoinColumn(name: 'from_site_id', referencedColumnName: 'id', nullable: true, onDelete: 'RESTRICT')]
@@ -67,13 +69,13 @@ class WhMovement
 
     /** @var Collection<int, WhMovementLine> */
     #[ORM\OneToMany(targetEntity: WhMovementLine::class, mappedBy: 'movement', cascade: ['persist'], orphanRemoval: true)]
-    #[ORM\OrderBy(['id' => 'ASC'])]
+    #[ORM\OrderBy(['id' => SortDirection::Ascending])]
     private Collection $lines;
 
     public function __construct()
     {
         $this->lines = new ArrayCollection();
-        $this->occurredAt = new DateTime('today');
+        $this->occurredAt = new DateTimeImmutable('today');
     }
 
     public function getId(): ?int
@@ -93,12 +95,12 @@ class WhMovement
         return $this;
     }
 
-    public function getOccurredAt(): DateTime
+    public function getOccurredAt(): DateTimeImmutable
     {
         return $this->occurredAt;
     }
 
-    public function setOccurredAt(DateTime $occurredAt): self
+    public function setOccurredAt(DateTimeImmutable $occurredAt): self
     {
         $this->occurredAt = $occurredAt;
 

@@ -16,6 +16,7 @@ use App\Supply\Service\ChangeStatus;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\RequestFormatter;
 use App\Supply\Service\SupplierDirectory;
+use Override;
 use SergiX44\Nutgram\Conversations\Conversation;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -35,13 +36,14 @@ use Throwable;
  */
 class PurchaseConversation extends Conversation
 {
-    private const SUPPLIER_PREFIX = 'b:s:';
-    private const NEW_SUPPLIER = 'b:new';
-    private const FIND_SUPPLIER = 'b:find';
-    private const SKIP = 'b:skip';
-    private const CANCEL = 'b:cancel';
-    private const SUGGESTED = 6;
+    private const string SUPPLIER_PREFIX = 'b:s:';
+    private const string NEW_SUPPLIER = 'b:new';
+    private const string FIND_SUPPLIER = 'b:find';
+    private const string SKIP = 'b:skip';
+    private const string CANCEL = 'b:cancel';
+    private const int SUGGESTED = 6;
 
+    #[Override]
     protected ?string $step = 'askSupplier';
 
     public ?int $requestId = null;
@@ -211,9 +213,9 @@ class PurchaseConversation extends Conversation
         $this->render(
             $bot,
             'Номер накладної або рахунку — або пропустіть:',
-            InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('Пропустити', callback_data: self::SKIP))
-                ->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: self::CANCEL)),
+            new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('Пропустити', callback_data: self::SKIP))
+                ->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: self::CANCEL)),
         );
 
         $this->next('readInvoice');
@@ -295,9 +297,9 @@ class PurchaseConversation extends Conversation
             $this->render($bot, sprintf(
                 'За запитом «%s» нікого не знайшов. Додати як нового?',
                 $this->formatter->escape($query),
-            ), InlineKeyboardMarkup::make()
-                ->addRow(InlineKeyboardButton::make('➕ Додати нового', callback_data: self::NEW_SUPPLIER))
-                ->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: self::CANCEL)));
+            ), new InlineKeyboardMarkup()
+                ->addRow(new InlineKeyboardButton('➕ Додати нового', callback_data: self::NEW_SUPPLIER))
+                ->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: self::CANCEL)));
 
             return;
         }
@@ -340,10 +342,10 @@ class PurchaseConversation extends Conversation
     /** @param Supplier[] $suppliers */
     private function supplierKeyboard(array $suppliers): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         foreach ($suppliers as $supplier) {
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 $supplier->getName(),
                 callback_data: self::SUPPLIER_PREFIX . $supplier->getId(),
             ));
@@ -351,16 +353,16 @@ class PurchaseConversation extends Conversation
 
         return $markup
             ->addRow(
-                InlineKeyboardButton::make('🔍 Пошук', callback_data: self::FIND_SUPPLIER),
-                InlineKeyboardButton::make('➕ Новий', callback_data: self::NEW_SUPPLIER),
+                new InlineKeyboardButton('🔍 Пошук', callback_data: self::FIND_SUPPLIER),
+                new InlineKeyboardButton('➕ Новий', callback_data: self::NEW_SUPPLIER),
             )
-            ->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: self::CANCEL));
+            ->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: self::CANCEL));
     }
 
     private function cancelKeyboard(): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()->addRow(
-            InlineKeyboardButton::make('✖️ Скасувати', callback_data: self::CANCEL),
+        return new InlineKeyboardMarkup()->addRow(
+            new InlineKeyboardButton('✖️ Скасувати', callback_data: self::CANCEL),
         );
     }
 

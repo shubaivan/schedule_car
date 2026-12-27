@@ -10,11 +10,12 @@ use App\Warehouse\Entity\WhMovement;
 use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Enum\DocumentType;
 use App\Warehouse\Exception\WarehouseException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Throwable;
 
 /**
@@ -27,7 +28,7 @@ class DocumentStore
 {
     public const MAX_SIZE = 20 * 1024 * 1024;
 
-    private const ALLOWED_MIME = [
+    private const array ALLOWED_MIME = [
         'application/pdf',
         'image/jpeg',
         'image/png',
@@ -41,6 +42,7 @@ class DocumentStore
 
     public function __construct(
         private EntityManagerInterface $em,
+        #[Target('warehouse.storage')]
         private FilesystemOperator $warehouseStorage,
         private LoggerInterface $logger,
     ) {
@@ -79,7 +81,7 @@ class DocumentStore
 
         $this->warehouseStorage->write($path, $contents);
 
-        $document = (new WhDocument())
+        $document = new WhDocument()
             ->attachTo($owner)
             ->setType($type)
             ->setOriginalName($originalName)
@@ -105,6 +107,12 @@ class DocumentStore
     public function read(WhDocument $document): string
     {
         return $this->warehouseStorage->read($document->getStoragePath());
+    }
+
+    /** @return resource потік для віддачі без читання всього файлу в пам'ять */
+    public function readStream(WhDocument $document)
+    {
+        return $this->warehouseStorage->readStream($document->getStoragePath());
     }
 
     public function remove(WhDocument $document, TelegramUser $by): void
@@ -156,7 +164,7 @@ class DocumentStore
             '%s/%d/%s-%s%s',
             $folder,
             $owner->getId(),
-            (new DateTime('now', new DateTimeZone('Europe/Kyiv')))->format('Ymd-His'),
+            new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
             bin2hex(random_bytes(8)),
             $extension !== '' ? '.' . $extension : '',
         );

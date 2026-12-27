@@ -15,13 +15,14 @@ use App\Supply\Exception\SupplyException;
 use App\Supply\Repository\DepartmentRepository;
 use App\Supply\Repository\SupplierRepository;
 use App\Supply\Repository\SupplyRequestRepository;
+use App\Supply\Repository\SupplyVisibility;
 use App\Supply\Service\AddComment;
 use App\Supply\Service\ChangeStatus;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\MarkRequest;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\RequestPresenter;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -40,11 +41,12 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 #[Route('/api/supply/requests')]
 class RequestApiController extends AbstractController
 {
-    private const PAGE_SIZE = 25;
+    private const int PAGE_SIZE = 25;
 
     public function __construct(
         private SupplyRequestRepository $repository,
         private RequestPresenter $presenter,
+        private SupplyVisibility $visibility,
     ) {
     }
 
@@ -65,6 +67,8 @@ class RequestApiController extends AbstractController
             'overdue' => $request->query->getBoolean('overdue') ?: null,
             'open' => $request->query->getBoolean('open') ?: null,
             'query' => $request->query->get('q') ?: null,
+            // Хто не веде й не погоджує постачання — лише заявки, де він присутній.
+            'visibleTo' => $this->visibility->seesAll($this->manager()) ? null : (int) $this->manager()->getId(),
         ];
 
         $page = max(1, $request->query->getInt('page', 1));
@@ -100,7 +104,7 @@ class RequestApiController extends AbstractController
         $needBy = null;
 
         if (($data['needBy'] ?? '') !== '') {
-            $needBy = DateTime::createFromFormat('!Y-m-d', (string) $data['needBy'], new DateTimeZone('Europe/Kyiv')) ?: null;
+            $needBy = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $data['needBy'], new DateTimeZone('Europe/Kyiv')) ?: null;
 
             if ($needBy === null) {
                 return $this->error('Дата — у форматі РРРР-ММ-ДД.');
@@ -309,7 +313,7 @@ class RequestApiController extends AbstractController
         $purchasedAt = null;
 
         if (! empty($payload['purchasedAt'])) {
-            $purchasedAt = DateTime::createFromFormat(
+            $purchasedAt = DateTimeImmutable::createFromFormat(
                 'Y-m-d H:i:s',
                 $payload['purchasedAt'] . ' 00:00:00',
                 new DateTimeZone('Europe/Kyiv'),

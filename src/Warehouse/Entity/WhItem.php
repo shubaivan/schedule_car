@@ -8,7 +8,7 @@ use App\Supply\Entity\Supplier;
 use App\Warehouse\Enum\ItemState;
 use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Repository\WhItemRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -81,8 +81,12 @@ class WhItem
     #[ORM\Column(name: 'purchase_price', type: Types::DECIMAL, precision: 12, scale: 2, nullable: true)]
     private ?string $purchasePrice = null;
 
-    #[ORM\Column(name: 'purchased_at', type: Types::DATE_MUTABLE, nullable: true)]
-    private ?DateTime $purchasedAt = null;
+    #[ORM\Column(name: 'purchased_at', type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $purchasedAt = null;
+
+    /** Мінімальний залишок на складах — лише для позицій «кількістю»; нижче — попередження в «Огляді». */
+    #[ORM\Column(name: 'min_quantity', type: 'integer', nullable: true, options: ['comment' => 'Мінімальний залишок на складах (лише позиції «кількістю»); нижче — попередження в «Огляді»'])]
+    private ?int $minQuantity = null;
 
     /** Ставка оренди за добу за одиницю, грн — підставляється у відвантаження. */
     #[ORM\Column(name: 'rental_rate', type: Types::DECIMAL, precision: 12, scale: 2, nullable: true)]
@@ -97,8 +101,8 @@ class WhItem
     private ?WhSite $currentSite = null;
 
     /** З якого дня позиція там, де вона є. */
-    #[ORM\Column(name: 'current_since', type: Types::DATE_MUTABLE, nullable: true)]
-    private ?DateTime $currentSince = null;
+    #[ORM\Column(name: 'current_since', type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $currentSince = null;
 
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
     #[ORM\JoinColumn(name: 'created_by_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
@@ -236,14 +240,26 @@ class WhItem
         return $this;
     }
 
-    public function getPurchasedAt(): ?DateTime
+    public function getPurchasedAt(): ?DateTimeImmutable
     {
         return $this->purchasedAt;
     }
 
-    public function setPurchasedAt(?DateTime $purchasedAt): self
+    public function setPurchasedAt(?DateTimeImmutable $purchasedAt): self
     {
         $this->purchasedAt = $purchasedAt;
+
+        return $this;
+    }
+
+    public function getMinQuantity(): ?int
+    {
+        return $this->minQuantity;
+    }
+
+    public function setMinQuantity(?int $minQuantity): self
+    {
+        $this->minQuantity = $minQuantity;
 
         return $this;
     }
@@ -277,13 +293,13 @@ class WhItem
         return $this->currentSite;
     }
 
-    public function getCurrentSince(): ?DateTime
+    public function getCurrentSince(): ?DateTimeImmutable
     {
         return $this->currentSince;
     }
 
     /** Лише рухи змінюють місце — руками його не ставлять, інакше історія розійдеться з карткою. */
-    public function placeAt(?WhSite $site, DateTime $since): self
+    public function placeAt(?WhSite $site, DateTimeImmutable $since): self
     {
         $this->currentSite = $site;
         $this->currentSince = $site !== null ? $since : null;

@@ -72,6 +72,27 @@ class StatusRoleSplitTest extends KernelTestCase
         self::assertSame([], $this->transitions($request, $director), 'оплату проводить не директор');
     }
 
+    /** Два директори одночасно: «Погодити» і «Відхилити» на тій самій заявці — проходить лише перше. */
+    public function testStaleStatusIsRejectedUnderRowLock(): void
+    {
+        [$worker, $manager, $director] = $this->users();
+        $request = $this->awaitingApproval($worker, $manager);
+
+        // Інший директор уже погодив (інший запит/процес): у базі approved, у пам'яті цього — approval.
+        $this->em->getConnection()->executeStatement("UPDATE supply_request SET status = 'approved' WHERE id = ?", [$request->getId()]);
+        $before = (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM plan_event WHERE subject_type = 'supply' AND subject_id = ?", [$request->getId()]);
+
+        try {
+            ($this->changeStatus)($request, SupplyStatus::Rejected, $director, 'дорого');
+            self::fail('другий перехід з того самого «from» має відмовити');
+        } catch (SupplyException $e) {
+            self::assertStringContainsString('щойно змінили', $e->getMessage());
+        }
+
+        self::assertSame($before, (int) $this->em->getConnection()->fetchOne("SELECT COUNT(*) FROM plan_event WHERE subject_type = 'supply' AND subject_id = ?", [$request->getId()]), 'жодної другої події');
+        self::assertSame('approved', $this->em->getConnection()->fetchOne('SELECT status FROM supply_request WHERE id = ?', [$request->getId()]));
+    }
+
     /** Директор не тисне кнопки менеджера навіть із правильним статусом. */
     public function testDirectorCannotPayInsteadOfManager(): void
     {
@@ -80,7 +101,7 @@ class StatusRoleSplitTest extends KernelTestCase
         ($this->changeStatus)($request, SupplyStatus::Approved, $director);
 
         $this->expectException(SupplyException::class);
-        $this->expectExceptionMessage('менеджер');
+        $this->expectExceptionMessageIsOrContains('менеджер');
 
         ($this->changeStatus)($request, SupplyStatus::Paid, $director);
     }
@@ -109,7 +130,7 @@ class StatusRoleSplitTest extends KernelTestCase
         ($this->changeStatus)($request, SupplyStatus::Waiting, $director);
 
         $this->expectException(SupplyException::class);
-        $this->expectExceptionMessage('директор');
+        $this->expectExceptionMessageIsOrContains('директор');
 
         ($this->changeStatus)($request, SupplyStatus::Approval, $manager);
     }
@@ -137,7 +158,7 @@ class StatusRoleSplitTest extends KernelTestCase
         ($this->changeStatus)($request, SupplyStatus::InProgress, $manager);
 
         $this->expectException(SupplyException::class);
-        $this->expectExceptionMessage('Не можна перевести заявку');
+        $this->expectExceptionMessageIsOrContains('Не можна перевести заявку');
 
         ($this->changeStatus)($request, SupplyStatus::Paid, $manager);
     }
@@ -176,7 +197,7 @@ class StatusRoleSplitTest extends KernelTestCase
         $users = [];
 
         foreach ([SupplyRole::Worker, SupplyRole::Manager, SupplyRole::Director] as $role) {
-            $user = (new TelegramUser())
+            $user = new TelegramUser()->setPlanFullAccess(true)
                 ->setTelegramId('roles-' . $role->value . '-' . uniqid())
                 ->setFirstName($role->label())
                 ->setSupplyRole($role);

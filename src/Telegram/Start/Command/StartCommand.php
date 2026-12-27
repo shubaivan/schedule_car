@@ -8,7 +8,8 @@ use App\Service\TelegramUserService;
 use App\Supply\Telegram\SupplyCallback;
 use App\Warehouse\Service\WarehouseSection;
 use App\Warehouse\Telegram\WarehouseCallback;
-use SergiX44\Nutgram\Handlers\Type\Command;
+use Override;
+use SergiX44\Nutgram\Handlers\Type\Command\Command;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
@@ -17,19 +18,21 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
  * Головне меню: два розділи — постачання і автопарк.
  * Один бот на обидва напрямки, щоб працівник тримав один контакт і одну реєстрацію.
  */
-class StartCommand extends Command
+class StartCommand implements Command
 {
     public const MAIN_MENU = 'main-menu';
     public const FLEET_MENU = 'fleet-menu';
 
-    protected string $command = 'start';
-    protected ?string $description = 'Початок спілкування';
+    #[Override]
+    public function description(): string
+    {
+        return 'Початок спілкування';
+    }
 
     /**
-     * ChatScreen і FleetSection приходять параметрами, а не через конструктор:
-     * команди Nutgram створює через new під час реєстрації маршрутів, повз контейнер.
+     * ChatScreen і решта приходять параметрами: Nutgram бере їх із контейнера під час виклику.
      */
-    public function handle(
+    public function __invoke(
         Nutgram $bot,
         ChatScreen $screen,
         FleetSection $fleet,
@@ -48,17 +51,17 @@ class StartCommand extends Command
      */
     public static function mainMenuKeyboard(bool $withFleet = true, bool $withWarehouse = false): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
-        $row = [InlineKeyboardButton::make('📦 Постачання', callback_data: SupplyCallback::MENU)];
+        $markup = new InlineKeyboardMarkup();
+        $row = [new InlineKeyboardButton('📦 Постачання', callback_data: SupplyCallback::MENU)];
 
         if ($withFleet) {
-            $row[] = InlineKeyboardButton::make('🚗 Автопарк', callback_data: self::FLEET_MENU);
+            $row[] = new InlineKeyboardButton('🚗 Автопарк', callback_data: self::FLEET_MENU);
         }
 
         $markup->addRow(...$row);
 
         if ($withWarehouse) {
-            $markup->addRow(InlineKeyboardButton::make('🏗 Склад', callback_data: WarehouseCallback::MENU));
+            $markup->addRow(new InlineKeyboardButton('🏗 Склад', callback_data: WarehouseCallback::MENU));
         }
 
         return $markup;
@@ -66,7 +69,7 @@ class StartCommand extends Command
 
     public static function homeButton(): InlineKeyboardButton
     {
-        return InlineKeyboardButton::make('🏠 На головну', callback_data: self::MAIN_MENU);
+        return new InlineKeyboardButton('🏠 На головну', callback_data: self::MAIN_MENU);
     }
 
     /**
@@ -80,7 +83,7 @@ class StartCommand extends Command
     public static function navRow(string $backCallback, string $backLabel = '⬅️ Назад'): array
     {
         return [
-            InlineKeyboardButton::make($backLabel, callback_data: $backCallback),
+            new InlineKeyboardButton($backLabel, callback_data: $backCallback),
             self::homeButton(),
         ];
     }

@@ -3,9 +3,10 @@
 namespace App\Repository;
 
 use App\Entity\CrmLogin;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /** @extends ServiceEntityRepository<CrmLogin> */
 class CrmLoginRepository extends ServiceEntityRepository
@@ -20,7 +21,7 @@ class CrmLoginRepository extends ServiceEntityRepository
     {
         return $this->createQueryBuilder('l')
             ->leftJoin('l.user', 'u')->addSelect('u')
-            ->orderBy('l.id', 'DESC')
+            ->orderBy('l.id', SortDirection::Descending)
             ->setMaxResults($limit)
             ->getQuery()
             ->getResult();
@@ -29,7 +30,7 @@ class CrmLoginRepository extends ServiceEntityRepository
     /**
      * Останній вдалий вхід кожної людини — «хто давно не заходив» видно одразу.
      *
-     * @return array<string, DateTime> ім'я => коли
+     * @return array<string, DateTimeImmutable> ім'я => коли
      */
     public function lastSeen(): array
     {
@@ -38,20 +39,20 @@ class CrmLoginRepository extends ServiceEntityRepository
             ->andWhere('l.success = true')
             ->andWhere('l.name IS NOT NULL')
             ->groupBy('l.name')
-            ->orderBy('at', 'DESC')
+            ->orderBy('at', SortDirection::Descending)
             ->getQuery()
             ->getArrayResult();
 
         $seen = [];
 
         foreach ($rows as $row) {
-            $seen[(string) $row['name']] = new DateTime((string) $row['at']);
+            $seen[(string) $row['name']] = new DateTimeImmutable((string) $row['at']);
         }
 
         return $seen;
     }
 
-    public function failedSince(DateTime $since): int
+    public function failedSince(DateTimeImmutable $since): int
     {
         return (int) $this->createQueryBuilder('l')
             ->select('COUNT(l.id)')

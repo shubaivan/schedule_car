@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** API столу заявок: доступ, фільтри, зміна статусу, коментарі. */
 class SupplyApiTest extends WebTestCase
 {
-    private const MARKER = 'Тест-API';
+    private const string MARKER = 'Тест-API';
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
@@ -32,6 +32,8 @@ class SupplyApiTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findBy(['first_name' => self::MARKER]) as $user) {
             foreach ($this->em->getRepository(SupplyRequest::class)->findBy(['author' => $user]) as $request) {
                 $this->em->remove($request);
@@ -92,42 +94,41 @@ class SupplyApiTest extends WebTestCase
      * Заради цієї видимості поріг /api знижено до ROLE_SUPPLY_WORKER, тож
      * межу тримають самі ендпоінти — перевіряємо кожен, який має бути закритий.
      */
-    public function testWorkerSeesForeignRequestsButCannotManageThem(): void
+    /**
+     * «План» (Олександр, 16.11.2026): робітник/продажі не бачать чужих заявок ніде — ні в
+     * списку, ні за посиланням (404, як неіснуюча), ні дій над ними. Свою — бачить.
+     */
+    public function testWorkerDoesNotSeeForeignRequestsButSeesOwn(): void
     {
         $request = $this->request($this->user(SupplyRole::Worker));
 
-        $this->login($this->user(SupplyRole::Worker));
+        $stranger = $this->user(SupplyRole::Worker);
+        $own = $this->request($stranger);
+        $this->login($stranger);
 
         $numbers = array_column($this->get('/api/supply/requests')['items'], 'number');
-        self::assertContains($request->getNumber(), $numbers);
+        self::assertNotContains($request->getNumber(), $numbers);
+        self::assertContains($own->getNumber(), $numbers);
+        self::assertSame($own->getNumber(), $this->get('/api/supply/requests/' . $own->getId())['number']);
 
-        $detail = $this->get('/api/supply/requests/' . $request->getId());
-        self::assertSame($request->getNumber(), $detail['number']);
+        foreach ([
+            ['GET', '/api/supply/requests/' . $request->getId(), null],
+            ['GET', '/api/supply/requests/' . $request->getId() . '/feed', null],
+            ['POST', '/api/supply/requests/' . $request->getId() . '/status', ['to' => SupplyStatus::InProgress->value]],
+            ['POST', '/api/supply/requests/' . $request->getId() . '/comments', ['text' => 'А мені теж таке треба']],
+        ] as [$method, $url, $body]) {
+            $this->client->request($method, $url, server: ['CONTENT_TYPE' => 'application/json'], content: $body === null ? null : json_encode($body));
+            self::assertResponseStatusCodeSame(Response::HTTP_NOT_FOUND, $method . ' ' . $url);
+        }
 
+        // Своя заявка: статус рухає лише менеджер, коментар — діалог автора з менеджером.
         $this->client->request(
             'POST',
-            '/api/supply/requests/' . $request->getId() . '/status',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(['to' => SupplyStatus::InProgress->value]),
-        );
-        self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
-        $this->client->request(
-            'POST',
-            '/api/supply/requests/' . $request->getId() . '/purchases',
+            '/api/supply/requests/' . $own->getId() . '/purchases',
             server: ['CONTENT_TYPE' => 'application/json'],
             content: json_encode(['supplierId' => 1, 'totalAmount' => '100']),
         );
         self::assertResponseStatusCodeSame(Response::HTTP_FORBIDDEN);
-
-        // Стрічка заявки лишається діалогом автора з менеджером.
-        $this->client->request(
-            'POST',
-            '/api/supply/requests/' . $request->getId() . '/comments',
-            server: ['CONTENT_TYPE' => 'application/json'],
-            content: json_encode(['text' => 'А мені теж таке треба']),
-        );
-        self::assertResponseStatusCodeSame(Response::HTTP_UNPROCESSABLE_ENTITY);
 
         foreach (['/api/supply/reports', '/api/supply/suppliers', '/api/supply/users'] as $url) {
             $this->client->request('GET', $url);
@@ -190,7 +191,7 @@ class SupplyApiTest extends WebTestCase
     {
         $worker = $this->user(SupplyRole::Worker);
 
-        $department = (new Department())->setName('Дільниця ' . uniqid());
+        $department = new Department()->setName('Дільниця ' . uniqid());
         $this->em->persist($department);
         $this->em->flush();
 
@@ -294,7 +295,7 @@ class SupplyApiTest extends WebTestCase
 
     private function user(SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('api-' . uniqid())
             ->setFirstName(self::MARKER)
             ->setSupplyRole($role);

@@ -5,9 +5,10 @@ namespace App\Warehouse\Repository;
 use App\Entity\TelegramUser;
 use App\Warehouse\Entity\WhActivity;
 use App\Warehouse\Enum\ActivityAction;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /** @extends ServiceEntityRepository<WhActivity> */
 class WhActivityRepository extends ServiceEntityRepository
@@ -28,13 +29,13 @@ class WhActivityRepository extends ServiceEntityRepository
         ?TelegramUser $user = null,
         ?ActivityAction $action = null,
         ?string $subjectType = null,
-        ?DateTime $from = null,
-        ?DateTime $to = null,
+        ?DateTimeImmutable $from = null,
+        ?DateTimeImmutable $to = null,
         int $limit = 300,
     ): array {
         $qb = $this->createQueryBuilder('a')
             ->leftJoin('a.user', 'u')->addSelect('u')
-            ->orderBy('a.id', 'DESC')
+            ->orderBy('a.id', SortDirection::Descending)
             ->setMaxResults($limit);
 
         if ($user !== null) {
@@ -67,7 +68,7 @@ class WhActivityRepository extends ServiceEntityRepository
             ->select('u')
             ->from(TelegramUser::class, 'u')
             ->where('u.id IN (SELECT IDENTITY(a.user) FROM ' . WhActivity::class . ' a)')
-            ->orderBy('u.first_name', 'ASC')
+            ->orderBy('u.first_name', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

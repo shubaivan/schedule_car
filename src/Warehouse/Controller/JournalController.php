@@ -6,7 +6,7 @@ use App\Entity\TelegramUser;
 use App\Warehouse\Enum\ActivityAction;
 use App\Warehouse\Repository\WhActivityRepository;
 use App\Warehouse\Service\ActivityLog;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -53,8 +53,8 @@ class JournalController extends AbstractWarehouseController
         ]);
     }
 
-    private function date(string $value): ?DateTime
+    private function date(string $value): ?DateTimeImmutable
     {
-        return DateTime::createFromFormat('!Y-m-d', $value) ?: null;
+        return DateTimeImmutable::createFromFormat('!Y-m-d', $value) ?: null;
     }
 }

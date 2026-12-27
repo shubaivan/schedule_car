@@ -8,7 +8,7 @@ use App\Fleet\Service\ScheduleBoard;
 use App\Fleet\Service\TripFormatter;
 use App\Service\ChatScreen;
 use App\Telegram\Start\Command\StartCommand;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -25,13 +25,13 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
 class FleetSchedule
 {
     /** Скільки днів показуємо за раз: тиждень читається без гортання. */
-    private const DAYS = 7;
+    private const int DAYS = 7;
     /**
      * Стеля броней у повідомленні. Ліміт Telegram — 4096 символів, а бронь із
      * маршрутом, іменем, телефоном і завданням тягне під три сотні; без стелі
      * тиждень великого парку просто не намалювався б.
      */
-    private const MAX_SLOTS = 20;
+    private const int MAX_SLOTS = 20;
 
     public function __construct(
         private ScheduleBoard $board,
@@ -51,10 +51,10 @@ class FleetSchedule
 
     public function show(Nutgram $bot, int $offsetDays = 0): void
     {
-        $from = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $from = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         if ($offsetDays !== 0) {
-            $from->modify(sprintf('%+d days', $offsetDays));
+            $from = $from->modify(sprintf('%+d days', $offsetDays));
         }
 
         $to = (clone $from)->modify(sprintf('+%d days', self::DAYS));
@@ -67,7 +67,7 @@ class FleetSchedule
     }
 
     /** @return string[] */
-    private function lines(DateTime $from, DateTime $to): array
+    private function lines(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         $lines = [sprintf(
             '📅 <b>Розклад машин</b> — %s…%s',
@@ -95,7 +95,7 @@ class FleetSchedule
 
         foreach ($this->byDayAndCar($sets) as $day => $byCar) {
             $lines[] = '';
-            $lines[] = '<b>' . $this->formatter->day(new DateTime($day, new DateTimeZone('Europe/Kyiv'))) . '</b>';
+            $lines[] = '<b>' . $this->formatter->day(new DateTimeImmutable($day, new DateTimeZone('Europe/Kyiv'))) . '</b>';
 
             foreach ($byCar as $carId => $daySets) {
                 if ($shown >= self::MAX_SLOTS) {
@@ -180,18 +180,18 @@ class FleetSchedule
 
     private function markup(int $offsetDays): InlineKeyboardMarkup
     {
-        return InlineKeyboardMarkup::make()
+        return new InlineKeyboardMarkup()
             ->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     '⬅️ Тиждень назад',
                     callback_data: FleetCallback::schedule($offsetDays - self::DAYS),
                 ),
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     'Тиждень вперед ➡️',
                     callback_data: FleetCallback::schedule($offsetDays + self::DAYS),
                 ),
             )
-            ->addRow(InlineKeyboardButton::make('➕ Забронювати', callback_data: FleetCallback::BOOK))
+            ->addRow(new InlineKeyboardButton('➕ Забронювати', callback_data: FleetCallback::BOOK))
             ->addRow(...StartCommand::navRow(FleetCallback::MENU, '⬅️ Автопарк'));
     }
 

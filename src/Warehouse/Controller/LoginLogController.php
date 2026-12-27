@@ -3,7 +3,7 @@
 namespace App\Warehouse\Controller;
 
 use App\Repository\CrmLoginRepository;
-use DateTime;
+use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -16,7 +16,7 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/sklad/logins')]
 class LoginLogController extends AbstractWarehouseController
 {
-    private const SHOWN = 300;
+    private const int SHOWN = 300;
 
     public function __construct(
         private CrmLoginRepository $logins,
@@ -30,7 +30,7 @@ class LoginLogController extends AbstractWarehouseController
             'entries' => $this->logins->latest(self::SHOWN),
             'shown' => self::SHOWN,
             'lastSeen' => $this->logins->lastSeen(),
-            'failedWeek' => $this->logins->failedSince(new DateTime('-7 days')),
+            'failedWeek' => $this->logins->failedSince(new DateTimeImmutable('-7 days')),
         ]);
     }
 }

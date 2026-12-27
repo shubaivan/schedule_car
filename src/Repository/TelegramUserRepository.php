@@ -7,6 +7,7 @@ use App\Supply\Entity\Department;
 use App\Supply\Enum\SupplyRole;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<TelegramUser>
@@ -75,7 +76,48 @@ class TelegramUserRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('tu')
             ->where('tu.phone_number LIKE :tail')
             ->setParameter('tail', '%' . $tail)
-            ->orderBy('tu.id', 'ASC')
+            ->orderBy('tu.id', SortDirection::Ascending)
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
+
+    /**
+     * Єдина жива (не в кошику) підтверджена картка з цим хвостом номера; кілька — null
+     * (вхід за паролем і «Забули пароль?» не вгадують між двійниками, а архівні
+     * заглушки після прив'язки Telegram не затуляють живу картку).
+     */
+    public function findSingleLiveByPhoneTail(string $tail): ?TelegramUser
+    {
+        if (strlen($tail) !== 9 || ! ctype_digit($tail)) {
+            return null;
+        }
+
+        /** @var list<TelegramUser> $rows */
+        $rows = $this->createQueryBuilder('tu')
+            ->where('tu.phone_number LIKE :tail')
+            ->andWhere('tu.archivedAt IS NULL')
+            ->setParameter('tail', '%' . $tail)
+            ->setMaxResults(3)
+            ->getQuery()
+            ->getResult();
+        $rows = array_values(array_filter($rows, static fn (TelegramUser $u) => $u->isApproved()));
+
+        return count($rows) === 1 ? $rows[0] : null;
+    }
+
+    /**
+     * Інша жива (не в кошику) картка з тим самим хвостом номера — для перевірки дублів.
+     */
+    public function findLiveTwinByPhoneTail(string $tail, int $exceptId): ?TelegramUser
+    {
+        return $this->createQueryBuilder('tu')
+            ->where('tu.phone_number LIKE :tail')
+            ->andWhere('tu.id <> :id')
+            ->andWhere('tu.archivedAt IS NULL')
+            ->setParameter('tail', '%' . $tail)
+            ->setParameter('id', $exceptId)
+            ->orderBy('tu.id', SortDirection::Ascending)
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
@@ -104,7 +146,7 @@ class TelegramUserRepository extends ServiceEntityRepository
      */
     public function findPeople(bool $withArchived = false): array
     {
-        $qb = $this->createQueryBuilder('u')->orderBy('u.first_name', 'ASC');
+        $qb = $this->createQueryBuilder('u')->orderBy('u.first_name', SortDirection::Ascending);
 
         if (! $withArchived) {
             $qb->andWhere('u.archivedAt IS NULL');

@@ -12,7 +12,7 @@ use App\Supply\Enum\Unit;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RequestFormatter;
 use App\Supply\Service\SupplyNotifier;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\NullLogger;
 use SergiX44\Nutgram\Nutgram;
@@ -87,14 +87,14 @@ class OverdueRecipientsTest extends KernelTestCase
                 item: 'Цемент М500',
                 quantity: '10',
                 unit: Unit::Ton,
-                needBy: new DateTime('-4 days'),
+                needBy: new DateTimeImmutable('-4 days'),
             ),
         );
     }
 
     private function person(SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('overdue-to-' . $role->value . '-' . uniqid())
             ->setFirstName($role->label())
             ->setSupplyRole($role);

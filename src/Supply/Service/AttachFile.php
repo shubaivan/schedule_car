@@ -3,15 +3,20 @@
 namespace App\Supply\Service;
 
 use App\Entity\TelegramUser;
+use App\Plan\Event\FileAdded;
+use App\Plan\Event\FileRemoved;
+use App\Plan\EventStore\PlanEventRecorder;
+use App\Plan\Subject\SubjectRef;
 use App\Supply\Entity\SupplyAttachment;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Enum\AttachmentType;
 use App\Supply\Exception\SupplyException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Throwable;
 
 /**
@@ -27,7 +32,7 @@ class AttachFile
     /** 20 МБ — стеля Telegram на завантаження файлу ботом; тримаємо єдину для всіх каналів. */
     public const MAX_SIZE = 20 * 1024 * 1024;
 
-    private const ALLOWED_MIME = [
+    public const ALLOWED_MIME = [
         'application/pdf',
         'image/jpeg',
         'image/png',
@@ -41,8 +46,9 @@ class AttachFile
 
     public function __construct(
         private EntityManagerInterface $em,
+        #[Target('supply.storage')]
         private FilesystemOperator $supplyStorage,
-        private SupplyNotifier $notifier,
+        private PlanEventRecorder $events,
         private LoggerInterface $logger,
     ) {
     }
@@ -81,7 +87,7 @@ class AttachFile
 
         $this->supplyStorage->write($path, $contents);
 
-        $attachment = (new SupplyAttachment())
+        $attachment = new SupplyAttachment()
             ->setType($type)
             ->setOriginalName($originalName)
             ->setStoragePath($path)
@@ -93,7 +99,18 @@ class AttachFile
         $request->addAttachment($attachment);
 
         $this->em->persist($attachment);
-        $this->em->flush();
+
+        // notify=false — файл прийшов разом з іншою дією, повідомлення про яку вже покриє і його.
+        $this->events->transactional(function () use ($request, $attachment, $by, $originalName, $notify): void {
+            $this->em->flush();
+            $this->events->record(new FileAdded(
+                SubjectRef::supply((int) $request->getId()),
+                $by->getId(),
+                fileIds: [(int) $attachment->getId()],
+                names: [$originalName],
+                notify: $notify,
+            ));
+        });
 
         $this->logger->info('supply: прикріплено файл', [
             'number' => $request->getNumber(),
@@ -101,10 +118,6 @@ class AttachFile
             'size' => $size,
             'by' => $by->displayName(),
         ]);
-
-        if ($notify) {
-            $this->notifier->fileAttached($attachment);
-        }
 
         return $attachment;
     }
@@ -117,6 +130,7 @@ class AttachFile
 
         $request = $attachment->getRequest();
         $name = $attachment->getOriginalName();
+        $fileId = (int) $attachment->getId();
 
         try {
             $this->supplyStorage->delete($attachment->getStoragePath());
@@ -130,16 +144,29 @@ class AttachFile
 
         $request->removeAttachment($attachment);
         $this->em->remove($attachment);
-        $this->em->flush();
 
         // Копію в Google Drive навмисно не чіпаємо: там архів, з якого нічого
         // не зникає само по собі.
-        $this->notifier->fileRemoved($request, $name);
+        $this->events->transactional(function () use ($request, $by, $name, $fileId): void {
+            $this->em->flush();
+            $this->events->record(new FileRemoved(
+                SubjectRef::supply((int) $request->getId()),
+                $by->getId(),
+                names: [$name],
+                fileIds: [$fileId],
+            ));
+        });
     }
 
     public function read(SupplyAttachment $attachment): string
     {
         return $this->supplyStorage->read($attachment->getStoragePath());
+    }
+
+    /** @return resource потік для віддачі без читання всього файлу в пам'ять */
+    public function readStream(SupplyAttachment $attachment)
+    {
+        return $this->supplyStorage->readStream($attachment->getStoragePath());
     }
 
     /** 2026/042-2026/20260812-171233-a1b2c3d4e5f6a7b8.pdf */
@@ -151,7 +178,7 @@ class AttachFile
             '%s/%s/%s-%s%s',
             $request->getCreatedAt()->format('Y'),
             str_replace('/', '-', $request->getNumber()),
-            (new DateTime('now', new DateTimeZone('Europe/Kyiv')))->format('Ymd-His'),
+            new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
             bin2hex(random_bytes(8)),
             $extension !== '' ? '.' . $extension : '',
         );

@@ -16,8 +16,9 @@ use App\Supply\Service\ChangeStatus;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\SupplierDirectory;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -52,7 +53,7 @@ class SupplyRequestFlowTest extends KernelTestCase
                 item: 'Арматура 12 А500С',
                 quantity: '2.5',
                 unit: Unit::Ton,
-                needBy: new DateTime('+3 days'),
+                needBy: new DateTimeImmutable('+3 days'),
                 urgent: false,
                 note: 'На фундамент цеху №2',
             ),
@@ -182,12 +183,11 @@ class SupplyRequestFlowTest extends KernelTestCase
     /**
      * Кількість у картці: «40» має лишитись сорока, а не перетворитись на «4».
      * Значення приходить і як ціле з бота, і як NUMERIC(12,3) з бази.
-     *
-     * @dataProvider quantityLabels
      */
+    #[DataProvider('quantityLabels')]
     public function testQuantityLabel(string $stored, string $expected): void
     {
-        $request = (new SupplyRequest())->setQuantity($stored)->setUnit(Unit::Piece);
+        $request = new SupplyRequest()->setQuantity($stored)->setUnit(Unit::Piece);
 
         self::assertSame($expected, $request->getQuantityLabel());
     }
@@ -207,7 +207,7 @@ class SupplyRequestFlowTest extends KernelTestCase
     /** @return TelegramUser[] */
     private function users(): array
     {
-        $department = (new Department())->setName('Цех №2 ' . uniqid());
+        $department = new Department()->setName('Цех №2 ' . uniqid());
         $this->em->persist($department);
 
         $worker = $this->user('worker', SupplyRole::Worker)->setDepartment($department);
@@ -220,7 +220,7 @@ class SupplyRequestFlowTest extends KernelTestCase
 
     private function user(string $prefix, SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId($prefix . '-' . uniqid())
             ->setFirstName(ucfirst($prefix))
             ->setLanguageCode('uk')

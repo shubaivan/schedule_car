@@ -1,9 +1,19 @@
 # This file is the entry point to configure your own services.
 # Files in the packages/ subdirectory configure your dependencies.
 
+# Конфіг кожного потоку «Плану» — у власному config/services/plan_<потік>.yaml,
+# щоб паралельні гілки не конфліктували в цьому файлі. Їх вантажить Kernel ПІСЛЯ
+# цього файлу (не `imports:` — ті йдуть першими, і `App\:` нижче перетер би
+# визначення потоку для класів із src/).
+
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
+    # Стенд, чий .env.local ще не знає про журнал подій, працює як раніше (sync).
+    env(PLAN_EVENTS_TRANSPORT): 'sync://'
+    # Строк зберігання журналу аудиту (plan:audit:prune, сторінка «Аудит»), днів.
+    env(PLAN_AUDIT_RETENTION_DAYS): '180'
+    plan.audit_retention_days: '%env(int:PLAN_AUDIT_RETENTION_DAYS)%'
     telegram_bot_token: '%env(TELEGRAM_TOKEN)%'
     # Телефони, які отримують роль менеджера одразу при реєстрації в боті.
     # Потрібні для старту: перших менеджерів нікому підтверджувати.
@@ -16,6 +26,10 @@ parameters:
     # Розділ «Склад» (облік опалубки й техніки, оренда, QR-наклейки).
     # Каркас спільний на двох клієнтів, а склад поки потрібен лише одному.
     warehouse_enabled: '%env(bool:WAREHOUSE_ENABLED)%'
+    # Розділ «Задачі» (аналог ПланФікса: угоди, чат по задачі, файли з превʼю).
+    tasks_enabled: '%env(bool:TASKS_ENABLED)%'
+    # Вхід за логіном і паролем — «робоче місце» для тих, хто не в Telegram.
+    password_login_enabled: '%env(bool:PASSWORD_LOGIN_ENABLED)%'
 
 services:
     # default configuration for services in *this* file
@@ -37,6 +51,15 @@ services:
             - '../src/Supply/Enum/'
             - '../src/Warehouse/Entity/'
             - '../src/Warehouse/Enum/'
+            - '../src/Tasks/Entity/'
+            - '../src/Tasks/Enum/'
+            # «План»: події, посилання на суб'єкт і сутності — значення, не сервіси.
+            - '../src/Plan/Event/'
+            - '../src/Plan/*/Entity/'
+            - '../src/Plan/Subject/SubjectRef.php'
+            - '../src/Plan/Subject/SubjectType.php'
+            - '../src/Plan/Access/PlanCapability.php'
+            - '../src/Plan/EventStore/FanOut.php'
             - '../src/Kernel.php'
 
     # Ключі Google Drive — рядки, автовайринг їх не підставить.

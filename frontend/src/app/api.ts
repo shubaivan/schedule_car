@@ -14,8 +14,35 @@ export interface ApiUser {
     archived?: boolean
     /** Лише в /api/me: чи веде ця людина склад — тоді в меню є перехід на /sklad. */
     warehouse?: boolean
+    /** Лише в /api/me: розділ «Склад» увімкнено (WAREHOUSE_ENABLED); хто його бачить — capabilities. */
+    warehouseEnabled?: boolean
     /** Лише в /api/me: чи є пункт «🛒 Магазин» (адмінка сайту через /shop). */
     shop?: boolean
+    /** Лише в /api/me: розділ «Задачі» ввімкнено. */
+    tasks?: boolean
+    /** Лише в /api/me: з якого розділу відкривати CRM — requests | tasks. */
+    home?: string
+    /** Лише в /api/me: роль у «Плані» (задачах) — її й показуємо в шапці Плану. */
+    workRole?: string
+    workRoleLabel?: string
+    position?: string | null
+    /** Лише в /api/me: розділ «Автопарк» ввімкнено. */
+    fleet?: boolean
+    /** Лише в /api/me: можливості в «Плані» (PlanAccess), напр. `audit.view` — суперадмін. */
+    capabilities?: Record<string, boolean>
+    /**
+     * Лише в /api/me: повний доступ (PlanSections). false — лише Огляд, Хроніка, Задачі,
+     * Пошук, Сповіщення, Люди; решта розділів прихована й закрита в API.
+     */
+    fullAccess?: boolean
+    /** Лише в /api/me: «Звʼязок» відкритий цій людині (до погодження — лише повний доступ). */
+    zvyazok?: boolean
+    /** Лише в /api/me: як файли лягають на Google Диск — plan («План/рік/Постачання/…») чи supply (стенди заявок). */
+    driveLayout?: 'plan' | 'supply'
+    /** Лише в /api/me: пароль для входу за телефоном задано. */
+    hasPassword?: boolean
+    /** Лише в /api/me: вхід за паролем увімкнено й бот може надіслати посилання (Telegram прив'язаний). */
+    passwordLink?: boolean
 }
 
 /** Підрозділ у довіднику: разом із тим, скільки на ньому висить. */
@@ -191,7 +218,7 @@ export interface Report {
 /** Сесія протухла — далі показуємо екран «візьміть нове посилання в боті». */
 export class SessionExpired extends Error {}
 
-async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(url: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(url, {
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -293,8 +320,7 @@ export const api = {
     request: (id: number) => call<SupplyRequest>(`/api/supply/requests/${id}`),
 
     /** Нова заявка з CRM — та сама, що з бота. */
-    createRequest: (payload: NewRequestPayload) =>
-        call<SupplyRequest>('/api/supply/requests', { method: 'POST', body: JSON.stringify(payload) }),
+    createRequest: (payload: NewRequestPayload) => call<SupplyRequest>('/api/supply/requests', { method: 'POST', body: JSON.stringify(payload) }),
 
     changeStatus: (id: number, to: string, comment?: string) =>
         call<SupplyRequest>(`/api/supply/requests/${id}/status`, {
@@ -340,8 +366,7 @@ export const api = {
             method: 'DELETE',
         }),
 
-    attachmentUrl: (requestId: number, attachmentId: number) =>
-        `/api/supply/requests/${requestId}/attachments/${attachmentId}`,
+    attachmentUrl: (requestId: number, attachmentId: number) => `/api/supply/requests/${requestId}/attachments/${attachmentId}`,
 
     addPurchase: (requestId: number, payload: PurchasePayload) =>
         call<SupplyRequest>(`/api/supply/requests/${requestId}/purchases`, {
@@ -380,16 +405,11 @@ export const api = {
             body: JSON.stringify(payload),
         }),
 
-    reports: (from: string, to: string) =>
-        call<Report>(`/api/supply/reports?from=${from}&to=${to}`),
+    reports: (from: string, to: string) => call<Report>(`/api/supply/reports?from=${from}&to=${to}`),
 
-    users: (archived = false) =>
-        call<{ items: ApiUser[] }>(`/api/supply/users${archived ? '?archived=1' : ''}`),
+    users: (archived = false) => call<{ items: ApiUser[] }>(`/api/supply/users${archived ? '?archived=1' : ''}`),
 
-    updateUser: (
-        id: number,
-        payload: { firstName?: string | null; lastName?: string | null; role?: string; departmentId?: number | null },
-    ) =>
+    updateUser: (id: number, payload: { firstName?: string | null; lastName?: string | null; role?: string; departmentId?: number | null }) =>
         call<ApiUser>(`/api/supply/users/${id}`, {
             method: 'PATCH',
             body: JSON.stringify(payload),
@@ -402,17 +422,14 @@ export const api = {
             body: JSON.stringify({ status }),
         }),
 
-    restoreUser: (id: number) =>
-        call<ApiUser>(`/api/supply/users/${id}/restore`, { method: 'POST' }),
+    restoreUser: (id: number) => call<ApiUser>(`/api/supply/users/${id}/restore`, { method: 'POST' }),
 
     /** deleted: false — людина пішла в архів, бо на ній історія заявок. */
-    deleteUser: (id: number) =>
-        call<{ ok: boolean; deleted: boolean; message: string }>(`/api/supply/users/${id}`, { method: 'DELETE' }),
+    deleteUser: (id: number) => call<{ ok: boolean; deleted: boolean; message: string }>(`/api/supply/users/${id}`, { method: 'DELETE' }),
 
     departments: () => call<{ items: ApiDepartment[] }>('/api/supply/departments'),
 
-    createDepartment: (name: string) =>
-        call<ApiDepartment>('/api/supply/departments', { method: 'POST', body: JSON.stringify({ name }) }),
+    createDepartment: (name: string) => call<ApiDepartment>('/api/supply/departments', { method: 'POST', body: JSON.stringify({ name }) }),
 
     updateDepartment: (id: number, payload: { name?: string; active?: boolean }) =>
         call<ApiDepartment>(`/api/supply/departments/${id}`, {
@@ -433,28 +450,21 @@ export const api = {
             body: JSON.stringify(payload),
         }),
 
-    deleteStaff: (id: number) =>
-        call<{ ok: boolean }>(`/api/supply/staff/${id}`, { method: 'DELETE' }),
+    deleteStaff: (id: number) => call<{ ok: boolean }>(`/api/supply/staff/${id}`, { method: 'DELETE' }),
 
-    schedule: (from: string, days: number) =>
-        call<FleetSchedule>(`/api/fleet/schedule?from=${from}&days=${days}`),
+    schedule: (from: string, days: number) => call<FleetSchedule>(`/api/fleet/schedule?from=${from}&days=${days}`),
 
     cars: () => call<{ items: FleetCar[] }>('/api/fleet/cars'),
 
-    createCar: (payload: CarPayload) =>
-        call<FleetCar>('/api/fleet/cars', { method: 'POST', body: JSON.stringify(payload) }),
+    createCar: (payload: CarPayload) => call<FleetCar>('/api/fleet/cars', { method: 'POST', body: JSON.stringify(payload) }),
 
-    updateCar: (id: number, payload: CarPayload) =>
-        call<FleetCar>(`/api/fleet/cars/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    updateCar: (id: number, payload: CarPayload) => call<FleetCar>(`/api/fleet/cars/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
     drivers: () => call<{ items: FleetDriver[] }>('/api/fleet/drivers'),
 
-    createDriver: (payload: DriverPayload) =>
-        call<FleetDriver>('/api/fleet/drivers', { method: 'POST', body: JSON.stringify(payload) }),
+    createDriver: (payload: DriverPayload) => call<FleetDriver>('/api/fleet/drivers', { method: 'POST', body: JSON.stringify(payload) }),
 
-    updateDriver: (id: number, payload: DriverPayload) =>
-        call<FleetDriver>(`/api/fleet/drivers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    updateDriver: (id: number, payload: DriverPayload) => call<FleetDriver>(`/api/fleet/drivers/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
 
-    deleteDriver: (id: number) =>
-        call<{ ok: boolean }>(`/api/fleet/drivers/${id}`, { method: 'DELETE' }),
+    deleteDriver: (id: number) => call<{ ok: boolean }>(`/api/fleet/drivers/${id}`, { method: 'DELETE' }),
 }

@@ -2,7 +2,9 @@
 
 namespace App\Warehouse\Controller;
 
+use App\Plan\EventStore\PlanEventRecorder;
 use App\Supply\Repository\SupplierRepository;
+use App\Warehouse\Entity\WhItem;
 use App\Warehouse\Entity\WhMovement;
 use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Enum\ActivityAction;
@@ -20,7 +22,7 @@ use App\Warehouse\Service\RecordMovement;
 use App\Warehouse\Service\WarehouseDirectory;
 use App\Warehouse\Service\WarehouseFeed;
 use App\Warehouse\Service\WarehouseLinks;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -49,6 +51,7 @@ class MovementController extends AbstractWarehouseController
         private WhClientRepository $clients,
         private SupplierRepository $suppliers,
         private WarehouseFeed $feed,
+        private PlanEventRecorder $events,
     ) {
     }
 
@@ -63,7 +66,7 @@ class MovementController extends AbstractWarehouseController
     #[Route('/new', name: 'wh_movement_new', methods: ['GET', 'POST'])]
     public function new(Request $request): Response
     {
-        $type = MovementType::tryFrom((string) $request->get('type', '')) ?? MovementType::Shipment;
+        $type = MovementType::tryFrom((string) ($request->query->get('type') ?? $request->request->get('type', ''))) ?? MovementType::Shipment;
         $error = null;
         $values = $request->isMethod('POST') ? $this->fields($request) : null;
 
@@ -71,32 +74,32 @@ class MovementController extends AbstractWarehouseController
             $this->checkCsrf($request);
 
             // Усе або нічого: рух без своєї накладної не записуємо, якщо файл не прийнявся.
-            $this->em->beginTransaction();
-
+            // Транзакція — через журнал подій: споживачі отримають рух лише після коміту.
             try {
-                $movement = ($this->record)(
-                    $type,
-                    $this->date((string) ($values['occurredAt'] ?? '')),
-                    $this->site($values['fromId'] ?? null),
-                    $this->target($type, $values),
-                    $this->lines($values),
-                    $this->user(),
-                    $values['documentNumber'] ?? null,
-                    $type->needsFrom() ? null : $this->directory->supplier($values['supplierId'] ?? null, $this->user()),
-                    $values['note'] ?? null,
-                );
+                $movement = $this->events->transactional(function () use ($type, $values, $request): WhMovement {
+                    $movement = ($this->record)(
+                        $type,
+                        $this->date((string) ($values['occurredAt'] ?? '')),
+                        $this->site($values['fromId'] ?? null),
+                        $this->target($type, $values),
+                        $this->lines($values),
+                        $this->user(),
+                        $values['documentNumber'] ?? null,
+                        $type->needsFrom() ? null : $this->directory->supplier($values['supplierId'] ?? null, $this->user()),
+                        $values['note'] ?? null,
+                    );
 
-                $documentType = DocumentType::tryFrom((string) ($values['documentType'] ?? '')) ?? DocumentType::Waybill;
+                    $documentType = DocumentType::tryFrom((string) ($values['documentType'] ?? '')) ?? DocumentType::Waybill;
 
-                foreach ($request->files->all('files') as $file) {
-                    if ($file instanceof UploadedFile) {
-                        $this->attach($movement, $file, $documentType);
+                    foreach ($request->files->all('files') as $file) {
+                        if ($file instanceof UploadedFile) {
+                            $this->attach($movement, $file, $documentType);
+                        }
                     }
-                }
 
-                $this->em->commit();
+                    return $movement;
+                });
             } catch (WarehouseException $e) {
-                $this->em->rollback();
                 $this->em->clear();
                 $error = $e->getMessage();
             }
@@ -134,7 +137,7 @@ class MovementController extends AbstractWarehouseController
             'clients' => $this->clients->findBy(['active' => true], ['name' => 'ASC']),
             'supplierChoice' => $this->choice($values['supplierId'] ?? null, fn (int $id) => $this->suppliers->find($id)?->getName()),
             'toClientChoice' => $this->choice($values['toClientId'] ?? null, fn (int $id) => $this->clients->find($id)?->getName()),
-            'today' => (new DateTime('today'))->format('Y-m-d'),
+            'today' => new DateTimeImmutable('today')->format('Y-m-d'),
         ]);
     }
 
@@ -173,7 +176,7 @@ class MovementController extends AbstractWarehouseController
      *
      * @param array<string, mixed> $values
      *
-     * @return list<array{item: \App\Warehouse\Entity\WhItem, quantity: int, rate: ?string}>
+     * @return list<array{item: WhItem, quantity: int, rate: ?string}>
      */
     private function lines(array $values): array
     {
@@ -251,9 +254,9 @@ class MovementController extends AbstractWarehouseController
         return ctype_digit((string) $id) ? $this->sites->find((int) $id) : null;
     }
 
-    private function date(string $value): DateTime
+    private function date(string $value): DateTimeImmutable
     {
-        $date = DateTime::createFromFormat('!Y-m-d', trim($value));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', trim($value));
 
         if ($date === false) {
             throw new WarehouseException('Вкажіть дату руху.');

@@ -65,7 +65,7 @@ class RequestView
         // решта підрозділів дивиться.
         $isOwn = $isManager || $request->getAuthor()->getId() === $viewer->getId();
 
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $id = (int) $request->getId();
         $status = $request->getStatus();
         $role = $viewer->getSupplyRole();
@@ -77,7 +77,7 @@ class RequestView
             if ($next === SupplyStatus::Rejected || ! $role->canMoveRequest($status, $next)) {
                 continue;
             }
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 $next->labelWithEmoji(),
                 callback_data: SupplyCallback::status($id, $next->value),
             );
@@ -94,7 +94,7 @@ class RequestView
         // постачальником сьогодні, а оплата пройде завтра.
         if ($isManager && ! $status->isFinal()) {
             $markup->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     $request->isPurchased() ? '🧾 Ще постачальник' : '🧾 Закупівля',
                     callback_data: SupplyCallback::purchase($id),
                 ),
@@ -104,7 +104,7 @@ class RequestView
             // заявки починати. Кнопка показує поточну мітку, щоб не гадати.
             $accent = $request->getAccent();
             $markup->addRow(
-                InlineKeyboardButton::make(
+                new InlineKeyboardButton(
                     $accent->isSet() ? $accent->emoji() . ' ' . $accent->label() : '🏷 Мітка для керівника',
                     callback_data: SupplyCallback::accent($id),
                 ),
@@ -115,20 +115,20 @@ class RequestView
             $role->canMoveRequest($status, SupplyStatus::Rejected)
         ) {
             $markup->addRow(
-                InlineKeyboardButton::make('⛔ Відхилити', callback_data: SupplyCallback::reject($id)),
+                new InlineKeyboardButton('⛔ Відхилити', callback_data: SupplyCallback::reject($id)),
             );
         }
 
         if ($isOwn) {
             $markup->addRow(
-                InlineKeyboardButton::make('💬 Коментар', callback_data: SupplyCallback::comment($id)),
-                InlineKeyboardButton::make('📎 Накладна', callback_data: SupplyCallback::attach($id)),
+                new InlineKeyboardButton('💬 Коментар', callback_data: SupplyCallback::comment($id)),
+                new InlineKeyboardButton('📎 Накладна', callback_data: SupplyCallback::attach($id)),
             );
         }
 
         $markup->addRow(
-            InlineKeyboardButton::make('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
-            InlineKeyboardButton::make('📋 Усі заявки', callback_data: SupplyCallback::ALL_REQUESTS),
+            new InlineKeyboardButton('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
+            new InlineKeyboardButton('📋 Усі заявки', callback_data: SupplyCallback::ALL_REQUESTS),
         );
 
         $markup->addRow(...StartCommand::navRow(SupplyCallback::MENU, '⬅️ Постачання'));

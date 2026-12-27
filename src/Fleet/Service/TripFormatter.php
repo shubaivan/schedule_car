@@ -5,6 +5,7 @@ namespace App\Fleet\Service;
 use App\Entity\Car;
 use App\Entity\ScheduledSet;
 use App\Entity\TelegramUser;
+use App\Plan\People\PhoneFormat;
 use DateTimeInterface;
 
 /**
@@ -17,7 +18,7 @@ use DateTimeInterface;
  */
 class TripFormatter
 {
-    private const WEEKDAYS = [1 => 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
+    private const array WEEKDAYS = [1 => 'пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
 
     /**
      * Екрануємо тільки <, > і & — саме їх Telegram вимагає в HTML-розмітці.
@@ -57,12 +58,7 @@ class TripFormatter
             return $heading . "\n    водій: не закріплений";
         }
 
-        $names = array_map(function (TelegramUser $driver): string {
-            $phone = $driver->getPhoneNumber();
-
-            return $this->escape($driver->displayName())
-                . ($phone !== null && $phone !== '' ? ' · ' . $this->escape($phone) : '');
-        }, $drivers);
+        $names = array_map(fn (TelegramUser $driver): string => $this->escape(PhoneFormat::named($driver->displayName(), $driver->getPhoneNumber())), $drivers);
 
         return $heading . "\n    " . (count($names) > 1 ? 'водії: ' : 'водій: ') . implode(', ', $names);
     }

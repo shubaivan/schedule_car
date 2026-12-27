@@ -3,11 +3,13 @@
 namespace App\Warehouse\Entity;
 
 use App\Entity\EntityTrait\CreatedUpdatedAtAwareTrait;
+use App\Plan\Counterparty\Entity\Counterparty;
 use App\Warehouse\Repository\WhClientRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use SortDirection;
 
 /**
  * Клієнт, якому даємо майно в оренду чи возимо на його об'єкти.
@@ -52,9 +54,17 @@ class WhClient
     #[ORM\Column(type: 'boolean', nullable: false, options: ['default' => true])]
     private bool $active = true;
 
+    /**
+     * Та сама юрособа в довіднику «Контрагенти» «Плану» (одна картка на клієнта й
+     * постачальника). Звʼязує plan:counterparties:link; на стендах заявок — завжди null.
+     */
+    #[ORM\ManyToOne(targetEntity: Counterparty::class)]
+    #[ORM\JoinColumn(name: 'counterparty_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?Counterparty $counterparty = null;
+
     /** @var Collection<int, WhSite> */
     #[ORM\OneToMany(targetEntity: WhSite::class, mappedBy: 'client')]
-    #[ORM\OrderBy(['name' => 'ASC'])]
+    #[ORM\OrderBy(['name' => SortDirection::Ascending])]
     private Collection $sites;
 
     public function __construct()
@@ -155,5 +165,17 @@ class WhClient
     public function getSites(): Collection
     {
         return $this->sites;
+    }
+
+    public function getCounterparty(): ?Counterparty
+    {
+        return $this->counterparty;
+    }
+
+    public function setCounterparty(?Counterparty $counterparty): self
+    {
+        $this->counterparty = $counterparty;
+
+        return $this;
     }
 }

@@ -25,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class AccentTest extends WebTestCase
 {
-    private const PREFIX = 'accent-test-';
+    private const string PREFIX = 'accent-test-';
 
     private KernelBrowser $client;
     private EntityManagerInterface $em;
@@ -38,6 +38,8 @@ class AccentTest extends WebTestCase
 
     protected function tearDown(): void
     {
+        $this->em = self::getContainer()->get(EntityManagerInterface::class);
+
         foreach ($this->em->getRepository(TelegramUser::class)->findAll() as $user) {
             if (! str_starts_with((string) $user->getTelegramId(), self::PREFIX)) {
                 continue;
@@ -150,7 +152,7 @@ class AccentTest extends WebTestCase
 
     private function user(SupplyRole $role): TelegramUser
     {
-        $user = (new TelegramUser())
+        $user = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId(self::PREFIX . uniqid())
             ->setFirstName('Тест-Мітка')
             ->setSupplyRole($role);

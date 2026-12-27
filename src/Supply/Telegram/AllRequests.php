@@ -17,7 +17,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
 class AllRequests
 {
     /** Стільки заявок читається одним екраном; глибше — у CRM. */
-    private const LIMIT = 15;
+    private const int LIMIT = 15;
 
     public function __construct(
         private SupplyRequestRepository $repository,
@@ -41,8 +41,8 @@ class AllRequests
             'Заявок поки немає.',
             [
                 [
-                    InlineKeyboardButton::make('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST),
-                    InlineKeyboardButton::make('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
+                    new InlineKeyboardButton('➕ Нова заявка', callback_data: SupplyCallback::NEW_REQUEST),
+                    new InlineKeyboardButton('📋 Мої заявки', callback_data: SupplyCallback::MY_REQUESTS),
                 ],
                 StartCommand::navRow(SupplyCallback::MENU, '⬅️ Постачання'),
             ],

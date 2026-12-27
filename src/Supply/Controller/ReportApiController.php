@@ -3,7 +3,7 @@
 namespace App\Supply\Controller;
 
 use App\Supply\Service\SupplyReports;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -20,7 +20,7 @@ class ReportApiController extends AbstractController
     #[Route('', name: 'api_supply_reports', methods: ['GET'])]
     public function build(Request $request, SupplyReports $reports): JsonResponse
     {
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         // За замовчуванням — поточний місяць: саме його питають найчастіше.
         $from = $this->date((string) $request->query->get('from'), (clone $today)->modify('first day of this month'));
@@ -37,12 +37,12 @@ class ReportApiController extends AbstractController
         return $this->json($reports->build($from, $to));
     }
 
-    private function date(string $value, DateTime $default): ?DateTime
+    private function date(string $value, DateTimeImmutable $default): ?DateTimeImmutable
     {
         if ($value === '') {
             return $default;
         }
 
-        return DateTime::createFromFormat('Y-m-d H:i:s', $value . ' 00:00:00', new DateTimeZone('Europe/Kyiv')) ?: null;
+        return DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value . ' 00:00:00', new DateTimeZone('Europe/Kyiv')) ?: null;
     }
 }

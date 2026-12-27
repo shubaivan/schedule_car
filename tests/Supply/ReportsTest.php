@@ -16,7 +16,7 @@ use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\SupplierDirectory;
 use App\Supply\Service\SupplyReports;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -72,7 +72,7 @@ class ReportsTest extends KernelTestCase
     public function testDepartmentSpending(): void
     {
         [$worker, $manager] = $this->users();
-        $department = (new Department())->setName('Цех №7 ' . uniqid());
+        $department = new Department()->setName('Цех №7 ' . uniqid());
         $this->em->persist($department);
         $worker->setDepartment($department);
         $this->em->flush();
@@ -112,7 +112,7 @@ class ReportsTest extends KernelTestCase
         ($this->recordPurchase)($this->request($worker), $manager, new PurchaseInput(
             $supplier,
             totalAmount: '9999',
-            purchasedAt: new DateTime('-2 years'),
+            purchasedAt: new DateTimeImmutable('-2 years'),
         ));
 
         $rows = $this->indexById($this->today()['suppliers']);
@@ -123,7 +123,7 @@ class ReportsTest extends KernelTestCase
     /** Середній строк рахується лише по заявках, що доїхали до складу. */
     public function testLeadTimeIsNullWhenNothingClosed(): void
     {
-        $report = $this->reports->build(new DateTime('+5 years'), new DateTime('+5 years +1 day'));
+        $report = $this->reports->build(new DateTimeImmutable('+5 years'), new DateTimeImmutable('+5 years +1 day'));
 
         self::assertNull($report['totals']['leadTimeDays']);
         self::assertSame(0, $report['totals']['requests']);
@@ -153,7 +153,7 @@ class ReportsTest extends KernelTestCase
 
     private function today(): array
     {
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         return $this->reports->build($today, $today);
     }
@@ -184,7 +184,7 @@ class ReportsTest extends KernelTestCase
 
     private function director(): TelegramUser
     {
-        $director = (new TelegramUser())
+        $director = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('report-director-' . uniqid())
             ->setFirstName('Тест-Звіт')
             ->setSupplyRole(SupplyRole::Director);
@@ -198,12 +198,12 @@ class ReportsTest extends KernelTestCase
     /** @return TelegramUser[] */
     private function users(): array
     {
-        $worker = (new TelegramUser())
+        $worker = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('report-worker-' . uniqid())
             ->setFirstName('Тест-Звіт')
             ->setSupplyRole(SupplyRole::Worker);
 
-        $manager = (new TelegramUser())
+        $manager = new TelegramUser()->setPlanFullAccess(true)
             ->setTelegramId('report-manager-' . uniqid())
             ->setFirstName('Тест-Звіт')
             ->setSupplyRole(SupplyRole::Manager);

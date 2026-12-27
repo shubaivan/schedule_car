@@ -9,9 +9,10 @@ use App\Repository\CarRepository;
 use App\Repository\ScheduledSetRepository;
 use App\Service\ChatScreen;
 use App\Service\TelegramUserService;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
+use Override;
 use SergiX44\Nutgram\Conversations\Conversation;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -32,19 +33,20 @@ use Throwable;
  */
 class BookCarConversation extends Conversation
 {
-    private const CAR_PREFIX = 'c:';
-    private const DAY_PREFIX = 'd:';
-    private const HOUR_PREFIX = 'h:';
-    private const SKIP = 'skip';
+    private const string CAR_PREFIX = 'c:';
+    private const string DAY_PREFIX = 'd:';
+    private const string HOUR_PREFIX = 'h:';
+    private const string SKIP = 'skip';
 
     /** Скільки днів пропонуємо: два тижні вперед вистачає для планування. */
-    private const DAYS_OFFERED = 14;
-    private const DAYS_PER_ROW = 3;
-    private const HOURS_PER_ROW = 4;
+    private const int DAYS_OFFERED = 14;
+    private const int DAYS_PER_ROW = 3;
+    private const int HOURS_PER_ROW = 4;
     /** Робочий діапазон, у який пропонуємо машину. */
-    private const FIRST_HOUR = 6;
-    private const LAST_HOUR = 21;
+    private const int FIRST_HOUR = 6;
+    private const int LAST_HOUR = 21;
 
+    #[Override]
     protected ?string $step = 'askCar';
 
     public ?int $carId = null;
@@ -77,8 +79,8 @@ class BookCarConversation extends Conversation
             $this->screen->render(
                 $bot,
                 "🚗 <b>Бронювання</b>\n\nМашин ще немає — їх вносить керівник у розділі «Автопарк» у CRM.",
-                InlineKeyboardMarkup::make()->addRow(
-                    InlineKeyboardButton::make('⬅️ Автопарк', callback_data: FleetCallback::MENU),
+                new InlineKeyboardMarkup()->addRow(
+                    new InlineKeyboardButton('⬅️ Автопарк', callback_data: FleetCallback::MENU),
                 ),
             );
             $this->end();
@@ -86,11 +88,11 @@ class BookCarConversation extends Conversation
             return;
         }
 
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         foreach ($cars as $car) {
-            $row[] = InlineKeyboardButton::make($car->label(), callback_data: self::CAR_PREFIX . $car->getId());
+            $row[] = new InlineKeyboardButton($car->label(), callback_data: self::CAR_PREFIX . $car->getId());
 
             if (count($row) === 2) {
                 $markup->addRow(...$row);
@@ -206,8 +208,8 @@ class BookCarConversation extends Conversation
         $this->render(
             $bot,
             'Що саме потрібно зробити? Напишіть коротко — це побачать усі в розкладі, наприклад: <i>відвезти арматуру</i>',
-            InlineKeyboardMarkup::make()->addRow(
-                InlineKeyboardButton::make('Пропустити', callback_data: self::SKIP),
+            new InlineKeyboardMarkup()->addRow(
+                new InlineKeyboardButton('Пропустити', callback_data: self::SKIP),
             ),
         );
         $this->next('readTask');
@@ -247,7 +249,7 @@ class BookCarConversation extends Conversation
             return;
         }
 
-        $when = DateTime::createFromFormat(
+        $when = DateTimeImmutable::createFromFormat(
             'Y-m-d H:i:s',
             sprintf('%s %02d:00:00', $this->date, $this->hour),
             new DateTimeZone('Europe/Kyiv'),
@@ -268,7 +270,7 @@ class BookCarConversation extends Conversation
             return;
         }
 
-        $set = (new ScheduledSet())
+        $set = new ScheduledSet()
             ->setCar($car)
             ->setTelegramUserId($user)
             ->setYear((int) $when->format('Y'))
@@ -305,7 +307,7 @@ class BookCarConversation extends Conversation
 
     private function askHour(Nutgram $bot): void
     {
-        $day = DateTime::createFromFormat(
+        $day = DateTimeImmutable::createFromFormat(
             'Y-m-d H:i:s',
             $this->date . ' 00:00:00',
             new DateTimeZone('Europe/Kyiv'),
@@ -332,7 +334,7 @@ class BookCarConversation extends Conversation
     }
 
     /** Що вже зайнято цього дня — щоб вибирати час, бачачи сусідів. */
-    private function dayPicture(DateTime $day): string
+    private function dayPicture(DateTimeImmutable $day): string
     {
         $sets = $this->sets->findBetween($day, (clone $day)->modify('+1 day'));
         $sets = array_filter($sets, fn (ScheduledSet $set) => $set->getCar()->getId() === $this->carId);
@@ -358,9 +360,9 @@ class BookCarConversation extends Conversation
      *
      * @return int[]
      */
-    private function freeHours(DateTime $day): array
+    private function freeHours(DateTimeImmutable $day): array
     {
-        $now = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $isToday = $day->format('Y-m-d') === $now->format('Y-m-d');
         $from = $isToday ? (int) $now->format('H') + 1 : self::FIRST_HOUR;
 
@@ -375,13 +377,13 @@ class BookCarConversation extends Conversation
         return $free;
     }
 
-    private function hourKeyboard(DateTime $day): InlineKeyboardMarkup
+    private function hourKeyboard(DateTimeImmutable $day): InlineKeyboardMarkup
     {
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         foreach ($this->freeHours($day) as $hour) {
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 sprintf('%02d:00', $hour),
                 callback_data: self::HOUR_PREFIX . $hour,
             );
@@ -396,21 +398,21 @@ class BookCarConversation extends Conversation
             $markup->addRow(...$row);
         }
 
-        $markup->addRow(InlineKeyboardButton::make('⬅️ Інший день', callback_data: FleetCallback::BOOK));
+        $markup->addRow(new InlineKeyboardButton('⬅️ Інший день', callback_data: FleetCallback::BOOK));
 
         return $markup;
     }
 
     private function dayKeyboard(): InlineKeyboardMarkup
     {
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
-        $markup = InlineKeyboardMarkup::make();
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
+        $markup = new InlineKeyboardMarkup();
         $row = [];
 
         for ($i = 0; $i < self::DAYS_OFFERED; ++$i) {
             $day = (clone $today)->modify(sprintf('+%d days', $i));
 
-            $row[] = InlineKeyboardButton::make(
+            $row[] = new InlineKeyboardButton(
                 $this->formatter->day($day),
                 callback_data: self::DAY_PREFIX . $day->format('Y-m-d'),
             );
@@ -428,26 +430,20 @@ class BookCarConversation extends Conversation
         return $markup;
     }
 
-    private function taken(?int $carId, DateTime $slot): bool
+    private function taken(?int $carId, DateTimeImmutable $slot): bool
     {
         if ($carId === null) {
             return false;
         }
 
-        foreach ($this->sets->findBetween($slot, (clone $slot)->modify('+1 hour')) as $set) {
-            if ($set->getCar()->getId() === $carId) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($this->sets->findBetween($slot, (clone $slot)->modify('+1 hour')), fn ($set) => $set->getCar()->getId() === $carId);
     }
 
     /** Форма перемальовує екран, тож «Скасувати» є на кожному кроці. */
     private function render(Nutgram $bot, string $question, ?InlineKeyboardMarkup $markup = null): void
     {
-        $markup ??= InlineKeyboardMarkup::make();
-        $markup->addRow(InlineKeyboardButton::make('✖️ Скасувати', callback_data: FleetCallback::FORM_CANCEL));
+        $markup ??= new InlineKeyboardMarkup();
+        $markup->addRow(new InlineKeyboardButton('✖️ Скасувати', callback_data: FleetCallback::FORM_CANCEL));
 
         $this->screen->render($bot, $this->summary() . "\n" . $question, $markup);
     }
@@ -465,7 +461,7 @@ class BookCarConversation extends Conversation
         }
 
         if ($this->date !== null) {
-            $day = DateTime::createFromFormat('Y-m-d H:i:s', $this->date . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
+            $day = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $this->date . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
 
             if ($day !== false) {
                 $lines[] = '✅ День: <b>' . $this->formatter->day($day) . '</b>';

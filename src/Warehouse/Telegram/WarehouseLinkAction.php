@@ -35,7 +35,7 @@ use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardMarkup;
  */
 class WarehouseLinkAction
 {
-    private const CLASSES = [
+    private const array CLASSES = [
         WarehouseLinks::KIND_SCAN => WhItem::class,
         WarehouseLinks::KIND_ITEM => WhItem::class,
         WarehouseLinks::KIND_CLIENT => WhClient::class,
@@ -86,7 +86,7 @@ class WarehouseLinkAction
             $this->screen->render(
                 $bot,
                 '🔒 Цю картку складу відкривають менеджер, адміністратор або директор.',
-                InlineKeyboardMarkup::make()->addRow(StartCommand::homeButton()),
+                new InlineKeyboardMarkup()->addRow(StartCommand::homeButton()),
             );
 
             return;
@@ -99,10 +99,10 @@ class WarehouseLinkAction
             default => $this->cards->movement($subject),
         };
 
-        $markup = InlineKeyboardMarkup::make();
+        $markup = new InlineKeyboardMarkup();
 
         if ($manager && $user !== null) {
-            $markup->addRow(InlineKeyboardButton::make(
+            $markup->addRow(new InlineKeyboardButton(
                 '🔐 Відкрити в адмінці',
                 url: $this->loginLink->issue($user, $this->adminPath($subject) . '?via=bot'),
             ));

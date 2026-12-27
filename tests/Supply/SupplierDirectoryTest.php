@@ -7,6 +7,7 @@ use App\Supply\Exception\SupplyException;
 use App\Supply\Repository\SupplierRepository;
 use App\Supply\Service\SupplierDirectory;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -50,13 +51,13 @@ class SupplierDirectoryTest extends KernelTestCase
         self::assertSame('фоппетренкооп', $supplier->getNameNormalized());
     }
 
-    /** @dataProvider sameSupplierWrittenDifferently */
+    #[DataProvider('sameSupplierWrittenDifferently')]
     public function testDuplicateNameIsRejected(string $second): void
     {
         $this->directory->create('ФОП Петренко О.П.');
 
         $this->expectException(SupplyException::class);
-        $this->expectExceptionMessage('вже є у довіднику');
+        $this->expectExceptionMessageIsOrContains('вже є у довіднику');
 
         $this->directory->create($second);
     }
@@ -83,7 +84,7 @@ class SupplierDirectoryTest extends KernelTestCase
         $this->directory->create('ФОП Петренко О.П.', null, ['edrpou' => '1234567890']);
 
         $this->expectException(SupplyException::class);
-        $this->expectExceptionMessage('той самий контрагент');
+        $this->expectExceptionMessageIsOrContains('той самий контрагент');
 
         $this->directory->create('Петренко (пісок)', null, ['edrpou' => '1234567890']);
     }

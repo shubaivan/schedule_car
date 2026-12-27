@@ -6,7 +6,7 @@ use App\Entity\EntityTrait\CreatedUpdatedAtAwareTrait;
 use App\Entity\TelegramUser;
 use App\Supply\Enum\PaymentType;
 use App\Supply\Repository\SupplyPurchaseRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -22,6 +22,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'supply_purchase')]
 #[ORM\Index(name: 'supply_purchase_request_idx', columns: ['request_id'])]
 #[ORM\Index(name: 'supply_purchase_supplier_idx', columns: ['supplier_id'])]
+#[ORM\Index(name: 'supply_purchase_purchased_idx', columns: ['purchased_at'])]
 #[ORM\HasLifecycleCallbacks]
 class SupplyPurchase
 {
@@ -63,8 +64,8 @@ class SupplyPurchase
     #[ORM\Column(name: 'invoice_number', type: 'string', length: 64, nullable: true)]
     private ?string $invoiceNumber = null;
 
-    #[ORM\Column(name: 'purchased_at', type: Types::DATE_MUTABLE, nullable: true)]
-    private ?DateTime $purchasedAt = null;
+    #[ORM\Column(name: 'purchased_at', type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $purchasedAt = null;
 
     #[ORM\Column(type: 'string', length: 16, enumType: PaymentType::class, nullable: false)]
     private PaymentType $payment = PaymentType::Bank;
@@ -175,12 +176,12 @@ class SupplyPurchase
         return $this;
     }
 
-    public function getPurchasedAt(): ?DateTime
+    public function getPurchasedAt(): ?DateTimeImmutable
     {
         return $this->purchasedAt;
     }
 
-    public function setPurchasedAt(?DateTime $purchasedAt): self
+    public function setPurchasedAt(?DateTimeImmutable $purchasedAt): self
     {
         $this->purchasedAt = $purchasedAt;
 
