@@ -5,7 +5,7 @@ namespace App\Tasks\Entity;
 use App\Entity\TelegramUser;
 use App\Plan\Drive\Entity\DriveSyncState;
 use App\Tasks\Repository\TaskAttachmentRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -80,8 +80,8 @@ class TaskAttachment
     #[ORM\Column(type: 'integer', nullable: true)]
     private ?int $height = null;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $createdAt;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $createdAt;
 
     /** Копія на Google Диску «Плану» (план → Диск, односторонньо; див. App\Plan\Drive\DriveSync). */
     #[ORM\Column(name: 'drive_file_id', type: 'string', length: 128, nullable: true)]
@@ -197,7 +197,7 @@ class TaskAttachment
         return $this->height;
     }
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }

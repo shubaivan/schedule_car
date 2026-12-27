@@ -3,7 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\LoginTokenRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -33,18 +33,18 @@ class LoginToken
     #[ORM\JoinColumn(name: 'user_id', referencedColumnName: 'id', nullable: false, onDelete: 'CASCADE')]
     private TelegramUser $user;
 
-    #[ORM\Column(name: 'expires_at', type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $expiresAt;
+    #[ORM\Column(name: 'expires_at', type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $expiresAt;
 
-    #[ORM\Column(name: 'used_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $usedAt = null;
+    #[ORM\Column(name: 'used_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $usedAt = null;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $created_at;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $created_at;
 
     public function __construct()
     {
-        $this->created_at = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->created_at = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $this->expiresAt = (clone $this->created_at)->modify('+' . self::TTL_MINUTES . ' minutes');
     }
 
@@ -77,19 +77,19 @@ class LoginToken
         return $this;
     }
 
-    public function getExpiresAt(): DateTime
+    public function getExpiresAt(): DateTimeImmutable
     {
         return $this->expiresAt;
     }
 
-    public function getUsedAt(): ?DateTime
+    public function getUsedAt(): ?DateTimeImmutable
     {
         return $this->usedAt;
     }
 
     public function markUsed(): self
     {
-        $this->usedAt = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->usedAt = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
 
         return $this;
     }
@@ -97,10 +97,10 @@ class LoginToken
     public function isUsable(): bool
     {
         return $this->usedAt === null &&
-            $this->expiresAt > new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+            $this->expiresAt > new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
     }
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->created_at;
     }

@@ -28,7 +28,7 @@ use App\Warehouse\Demo\DemoWarehouse;
 use App\Warehouse\Service\ActivityLog;
 use App\Warehouse\Service\DocumentStore;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
@@ -570,7 +570,7 @@ class TasksDemoSeedCommand extends Command
 
         $created = $this->at($daysAgo * 24);
         $task->setCreatedAt($created)->touch($created)->setStatus($status);
-        $task->setDueAt($due === null ? null : new DateTime('today 17:00', new DateTimeZone('Europe/Kyiv'))->modify($due));
+        $task->setDueAt($due === null ? null : new DateTimeImmutable('today 17:00', new DateTimeZone('Europe/Kyiv'))->modify($due));
 
         foreach ($this->em->getRepository(TaskMessage::class)->findBy(['task' => $task]) as $message) {
             $message->setCreatedAt($created);
@@ -620,13 +620,13 @@ class TasksDemoSeedCommand extends Command
         $task->touch($this->at($hoursAgo));
     }
 
-    private function at(int $hoursAgo): DateTime
+    private function at(int $hoursAgo): DateTimeImmutable
     {
         // Робочий час: зсув від 16:00 сьогодні, щоб не було повідомлень о 3-й ночі.
-        $base = new DateTime('today 16:00', new DateTimeZone('Europe/Kyiv'));
+        $base = new DateTimeImmutable('today 16:00', new DateTimeZone('Europe/Kyiv'));
 
-        if ($base > new DateTime('now', new DateTimeZone('Europe/Kyiv'))) {
-            $base->modify('-1 day');
+        if ($base > new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))) {
+            $base = $base->modify('-1 day');
         }
 
         return $base->modify(sprintf('%+d hours', $hoursAgo));

@@ -22,7 +22,7 @@ use App\Warehouse\Service\RecordMovement;
 use App\Warehouse\Service\WarehouseDirectory;
 use App\Warehouse\Service\WarehouseFeed;
 use App\Warehouse\Service\WarehouseLinks;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
@@ -137,7 +137,7 @@ class MovementController extends AbstractWarehouseController
             'clients' => $this->clients->findBy(['active' => true], ['name' => 'ASC']),
             'supplierChoice' => $this->choice($values['supplierId'] ?? null, fn (int $id) => $this->suppliers->find($id)?->getName()),
             'toClientChoice' => $this->choice($values['toClientId'] ?? null, fn (int $id) => $this->clients->find($id)?->getName()),
-            'today' => new DateTime('today')->format('Y-m-d'),
+            'today' => new DateTimeImmutable('today')->format('Y-m-d'),
         ]);
     }
 
@@ -254,9 +254,9 @@ class MovementController extends AbstractWarehouseController
         return ctype_digit((string) $id) ? $this->sites->find((int) $id) : null;
     }
 
-    private function date(string $value): DateTime
+    private function date(string $value): DateTimeImmutable
     {
-        $date = DateTime::createFromFormat('!Y-m-d', trim($value));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', trim($value));
 
         if ($date === false) {
             throw new WarehouseException('Вкажіть дату руху.');

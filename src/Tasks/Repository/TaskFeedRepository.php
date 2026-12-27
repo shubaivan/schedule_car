@@ -4,7 +4,7 @@ namespace App\Tasks\Repository;
 
 use App\Entity\TelegramUser;
 use App\Tasks\Entity\Task;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -203,6 +203,6 @@ class TaskFeedRepository
 
     public static function cursor(string $lastActivityAt, int $id): string
     {
-        return new DateTime($lastActivityAt, new DateTimeZone('Europe/Kyiv'))->format('Y-m-d H:i:s') . '|' . $id;
+        return new DateTimeImmutable($lastActivityAt, new DateTimeZone('Europe/Kyiv'))->format('Y-m-d H:i:s') . '|' . $id;
     }
 }

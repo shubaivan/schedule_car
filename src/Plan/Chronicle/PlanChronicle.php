@@ -21,7 +21,7 @@ use App\Plan\Subject\SubjectRef;
 use App\Tasks\Repository\TaskFeedRepository;
 use App\Tasks\Repository\TaskVisibility;
 use App\Warehouse\Service\WarehouseSection;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -307,7 +307,7 @@ class PlanChronicle
 
     public static function cursor(string $lastAt, int $eventId): string
     {
-        return new DateTime($lastAt, new DateTimeZone('Europe/Kyiv'))->format('Y-m-d H:i:s') . '|' . $eventId;
+        return new DateTimeImmutable($lastAt, new DateTimeZone('Europe/Kyiv'))->format('Y-m-d H:i:s') . '|' . $eventId;
     }
 
     /** @return array{0: string, 1: int} */

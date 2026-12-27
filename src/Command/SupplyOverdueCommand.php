@@ -5,7 +5,7 @@ namespace App\Command;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Repository\SupplyRequestRepository;
 use App\Supply\Service\SupplyNotifier;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -79,7 +79,7 @@ class SupplyOverdueCommand extends Command
 
             if (! $dryRun) {
                 $this->notifier->overdue($request);
-                $request->setOverdueNotifiedAt(new DateTime('now', new DateTimeZone('Europe/Kyiv')));
+                $request->setOverdueNotifiedAt(new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv')));
             }
         }
 

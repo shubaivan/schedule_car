@@ -32,7 +32,6 @@ use App\Tasks\Enum\TaskStatus;
 use App\Tasks\Exception\TaskException;
 use App\Tasks\Repository\TaskLabelRepository;
 use App\Tasks\Repository\TaskMessageRepository;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
@@ -466,7 +465,7 @@ class TaskService
                     $a->getSize(),
                     $a->getSha256(),
                     $a->getPath(),
-                    DateTimeImmutable::createFromMutable($a->getCreatedAt()),
+                    $a->getCreatedAt(),
                     $user->getId(),
                 ));
                 $message->removeAttachment($a);
@@ -741,7 +740,7 @@ class TaskService
         }
     }
 
-    private function date(mixed $value): ?DateTime
+    private function date(mixed $value): ?DateTimeImmutable
     {
         $value = trim((string) $value);
 
@@ -750,8 +749,8 @@ class TaskService
         }
 
         $tz = new DateTimeZone('Europe/Kyiv');
-        $date = DateTime::createFromFormat('!Y-m-d\TH:i', $value, $tz)
-            ?: DateTime::createFromFormat('!Y-m-d', $value, $tz);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value, $tz)
+            ?: DateTimeImmutable::createFromFormat('!Y-m-d', $value, $tz);
 
         if ($date === false) {
             throw new TaskException('Дата — у форматі РРРР-ММ-ДД.');
@@ -759,7 +758,7 @@ class TaskService
 
         // Лише дата — дедлайн у кінці робочого дня.
         if (strlen($value) === 10) {
-            $date->setTime(17, 0);
+            $date = $date->setTime(17, 0);
         }
 
         return $date;

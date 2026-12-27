@@ -20,7 +20,7 @@ use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Service\ActivityLog;
 use App\Warehouse\Service\DocumentStore;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -269,7 +269,7 @@ final class DemoWarehouse
         }
 
         $suppliers = $this->em->getRepository(Supplier::class);
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         // Одна хронологія рухів і сканів — щоб id подій ішли в тому ж порядку, що й час.
         $timeline = [];

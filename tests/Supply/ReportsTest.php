@@ -16,7 +16,7 @@ use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\SupplierDirectory;
 use App\Supply\Service\SupplyReports;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -112,7 +112,7 @@ class ReportsTest extends KernelTestCase
         ($this->recordPurchase)($this->request($worker), $manager, new PurchaseInput(
             $supplier,
             totalAmount: '9999',
-            purchasedAt: new DateTime('-2 years'),
+            purchasedAt: new DateTimeImmutable('-2 years'),
         ));
 
         $rows = $this->indexById($this->today()['suppliers']);
@@ -123,7 +123,7 @@ class ReportsTest extends KernelTestCase
     /** Середній строк рахується лише по заявках, що доїхали до складу. */
     public function testLeadTimeIsNullWhenNothingClosed(): void
     {
-        $report = $this->reports->build(new DateTime('+5 years'), new DateTime('+5 years +1 day'));
+        $report = $this->reports->build(new DateTimeImmutable('+5 years'), new DateTimeImmutable('+5 years +1 day'));
 
         self::assertNull($report['totals']['leadTimeDays']);
         self::assertSame(0, $report['totals']['requests']);
@@ -153,7 +153,7 @@ class ReportsTest extends KernelTestCase
 
     private function today(): array
     {
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         return $this->reports->build($today, $today);
     }

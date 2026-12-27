@@ -11,7 +11,7 @@ use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Exception\WarehouseException;
 use App\Warehouse\Repository\WhActivityRepository;
 use App\Warehouse\Service\DocumentStore;
-use DateTime;
+use DateTimeImmutable;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -60,7 +60,7 @@ class MovementApiController extends AbstractWarehouseApiController
         }
 
         foreach (['from' => '>=', 'to' => '<='] as $key => $op) {
-            $date = DateTime::createFromFormat('!Y-m-d', (string) $q->get($key, ''));
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $q->get($key, ''));
 
             if ($date !== false) {
                 $qb->andWhere(sprintf('m.occurredAt %s :%s', $op, $key))->setParameter($key, $date);

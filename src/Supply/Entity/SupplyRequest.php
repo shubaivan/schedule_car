@@ -8,7 +8,7 @@ use App\Supply\Enum\SupplyAccent;
 use App\Supply\Enum\SupplyStatus;
 use App\Supply\Enum\Unit;
 use App\Supply\Repository\SupplyRequestRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -63,8 +63,8 @@ class SupplyRequest
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private ?string $site = null;
 
-    #[ORM\Column(name: 'need_by', type: Types::DATE_MUTABLE, nullable: true)]
-    private ?DateTime $needBy = null;
+    #[ORM\Column(name: 'need_by', type: Types::DATE_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $needBy = null;
 
     #[ORM\Column(type: 'boolean', nullable: false, options: ['default' => false])]
     private bool $urgent = false;
@@ -80,8 +80,8 @@ class SupplyRequest
     #[ORM\Column(type: 'string', length: 16, enumType: SupplyAccent::class, nullable: false, options: ['default' => 'none'])]
     private SupplyAccent $accent = SupplyAccent::None;
 
-    #[ORM\Column(name: 'closed_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $closedAt = null;
+    #[ORM\Column(name: 'closed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $closedAt = null;
 
     /**
      * Коли по цій заявці востаннє пішло нагадування про прострочення.
@@ -90,8 +90,8 @@ class SupplyRequest
      * без цієї мітки менеджер щоранку отримував той самий список і переставав
      * його читати. Якщо строк перенесли (needBy > мітки) — нагадаємо знову.
      */
-    #[ORM\Column(name: 'overdue_notified_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $overdueNotifiedAt = null;
+    #[ORM\Column(name: 'overdue_notified_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $overdueNotifiedAt = null;
 
     #[ORM\OneToMany(targetEntity: SupplyComment::class, mappedBy: 'request', cascade: ['persist', 'remove'])]
     #[ORM\OrderBy(['created_at' => SortDirection::Ascending])]
@@ -208,12 +208,12 @@ class SupplyRequest
         return $this;
     }
 
-    public function getNeedBy(): ?DateTime
+    public function getNeedBy(): ?DateTimeImmutable
     {
         return $this->needBy;
     }
 
-    public function setNeedBy(?DateTime $needBy): self
+    public function setNeedBy(?DateTimeImmutable $needBy): self
     {
         $this->needBy = $needBy;
 
@@ -268,24 +268,24 @@ class SupplyRequest
         return $this;
     }
 
-    public function getClosedAt(): ?DateTime
+    public function getClosedAt(): ?DateTimeImmutable
     {
         return $this->closedAt;
     }
 
-    public function setClosedAt(?DateTime $closedAt): self
+    public function setClosedAt(?DateTimeImmutable $closedAt): self
     {
         $this->closedAt = $closedAt;
 
         return $this;
     }
 
-    public function getOverdueNotifiedAt(): ?DateTime
+    public function getOverdueNotifiedAt(): ?DateTimeImmutable
     {
         return $this->overdueNotifiedAt;
     }
 
-    public function setOverdueNotifiedAt(?DateTime $at): self
+    public function setOverdueNotifiedAt(?DateTimeImmutable $at): self
     {
         $this->overdueNotifiedAt = $at;
 
@@ -413,6 +413,6 @@ class SupplyRequest
             return false;
         }
 
-        return $this->needBy < (new DateTime('today', new DateTimeZone('Europe/Kyiv')));
+        return $this->needBy < (new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
     }
 }

@@ -15,7 +15,7 @@ use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Enum\ItemState;
 use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Exception\WarehouseException;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -42,7 +42,7 @@ class RecordMovement
      */
     public function __invoke(
         MovementType $type,
-        DateTime $occurredAt,
+        DateTimeImmutable $occurredAt,
         ?WhSite $from,
         ?WhSite $to,
         array $lines,
@@ -71,7 +71,7 @@ class RecordMovement
      */
     private function write(
         MovementType $type,
-        DateTime $occurredAt,
+        DateTimeImmutable $occurredAt,
         ?WhSite $from,
         ?WhSite $to,
         array $lines,

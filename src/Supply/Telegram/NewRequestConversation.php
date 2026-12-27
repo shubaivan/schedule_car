@@ -9,7 +9,7 @@ use App\Supply\Enum\Unit;
 use App\Supply\Exception\SupplyException;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RequestFormatter;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Override;
 use SergiX44\Nutgram\Conversations\Conversation;
@@ -145,7 +145,7 @@ class NewRequestConversation extends Conversation
         }
 
         $data = (string) ($bot->callbackQuery()->data ?? '');
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         if (str_starts_with($data, self::DATE_PREFIX)) {
             $bot->answerCallbackQuery();
@@ -155,7 +155,7 @@ class NewRequestConversation extends Conversation
                 $this->needBy = null;
                 $this->urgent = false;
             } else {
-                $date = DateTime::createFromFormat('Y-m-d H:i:s', $value . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
+                $date = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $value . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
 
                 if ($date === false) {
                     $this->render($bot, '⚠️ Оберіть дату кнопкою:', $this->dateKeyboard());
@@ -222,7 +222,7 @@ class NewRequestConversation extends Conversation
             quantity: (string) $this->quantity,
             unit: Unit::from((string) $this->unit),
             needBy: $this->needBy !== null
-                ? new DateTime($this->needBy, new DateTimeZone('Europe/Kyiv'))
+                ? new DateTimeImmutable($this->needBy, new DateTimeZone('Europe/Kyiv'))
                 : null,
             urgent: $this->urgent,
             note: $note,
@@ -285,7 +285,7 @@ class NewRequestConversation extends Conversation
         if ($this->needBy !== null) {
             $lines[] = sprintf(
                 '✅ Потрібно до: <b>%s</b>',
-                $this->formatter->date(new DateTime($this->needBy)),
+                $this->formatter->date(new DateTimeImmutable($this->needBy)),
             );
         }
 
@@ -336,7 +336,7 @@ class NewRequestConversation extends Conversation
     private function dateKeyboard(): InlineKeyboardMarkup
     {
         $markup = InlineKeyboardMarkup::make();
-        $day = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $day = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
         $row = [];
 
         for ($i = 0; $i < self::DAYS_OFFERED; ++$i) {
@@ -354,7 +354,7 @@ class NewRequestConversation extends Conversation
                 $row = [];
             }
 
-            $day->modify('+1 day');
+            $day = $day->modify('+1 day');
         }
 
         if ($row) {
@@ -366,14 +366,14 @@ class NewRequestConversation extends Conversation
         return $markup;
     }
 
-    private function parseDate(string $text, DateTime $today): ?DateTime
+    private function parseDate(string $text, DateTimeImmutable $today): ?DateTimeImmutable
     {
         if (! preg_match('/^(\d{1,2})[.\/](\d{1,2})(?:[.\/](\d{4}))?$/', $text, $m)) {
             return null;
         }
 
         $year = isset($m[3]) ? (int) $m[3] : (int) $today->format('Y');
-        $date = DateTime::createFromFormat(
+        $date = DateTimeImmutable::createFromFormat(
             'Y-n-j H:i:s',
             sprintf('%d-%d-%d 00:00:00', $year, (int) $m[2], (int) $m[1]),
             new DateTimeZone('Europe/Kyiv'),

@@ -18,7 +18,7 @@ use App\Supply\Enum\Unit;
 use App\Supply\Repository\SupplierRepository;
 use App\Supply\Repository\SupplyRequestRepository;
 use App\Supply\Service\AttachFile;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -141,7 +141,7 @@ final class DemoSupply
         }
 
         $this->em->flush();
-        $year = (int) new DateTime('now', new DateTimeZone('Europe/Kyiv'))->format('Y');
+        $year = (int) new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Y');
 
         foreach (self::REQUESTS as [$author, $dep, $item, $qty, $unit, $site, $due, $urgent, $note, $daysAgo, $accent, $steps]) {
             $request = new SupplyRequest()
@@ -151,7 +151,7 @@ final class DemoSupply
                 ->setQuantity($qty)
                 ->setUnit($unit)
                 ->setSite($site)
-                ->setNeedBy(new DateTime('today', new DateTimeZone('Europe/Kyiv'))->modify(sprintf('%+d days', $due)))
+                ->setNeedBy(new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'))->modify(sprintf('%+d days', $due)))
                 ->setUrgent($urgent)
                 ->setNote($note)
                 ->setAccent($accent)

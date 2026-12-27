@@ -3,7 +3,7 @@
 namespace App\Tasks\Entity;
 
 use App\Entity\TelegramUser;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -32,8 +32,8 @@ class TaskRead
     #[ORM\Column(name: 'last_message_id', type: 'integer', options: ['default' => 0])]
     private int $lastMessageId = 0;
 
-    #[ORM\Column(name: 'read_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $readAt;
+    #[ORM\Column(name: 'read_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $readAt;
 
     public function __construct(Task $task, TelegramUser $user)
     {

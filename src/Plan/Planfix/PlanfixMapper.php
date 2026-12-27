@@ -4,7 +4,7 @@ namespace App\Plan\Planfix;
 
 use App\Tasks\Entity\TaskMessage;
 use App\Tasks\Enum\TaskStatus;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 
 /**
@@ -156,7 +156,7 @@ final class PlanfixMapper
         return ! $everWorker && ! $wrote && $onlyOwnTasks && $ownsTasks ? self::PERSON_CONTACT : self::PERSON_FORMER;
     }
 
-    public static function date(?string $value): ?DateTime
+    public static function date(?string $value): ?DateTimeImmutable
     {
         $value = trim((string) $value);
 
@@ -164,8 +164,8 @@ final class PlanfixMapper
             return null;
         }
 
-        $date = DateTime::createFromFormat('!d-m-Y H:i', $value, new DateTimeZone('Europe/Kyiv'))
-            ?: DateTime::createFromFormat('!d-m-Y', $value, new DateTimeZone('Europe/Kyiv'));
+        $date = DateTimeImmutable::createFromFormat('!d-m-Y H:i', $value, new DateTimeZone('Europe/Kyiv'))
+            ?: DateTimeImmutable::createFromFormat('!d-m-Y', $value, new DateTimeZone('Europe/Kyiv'));
 
         return $date ?: null;
     }

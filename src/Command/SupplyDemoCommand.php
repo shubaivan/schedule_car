@@ -18,7 +18,7 @@ use App\Supply\Repository\SupplierRepository;
 use App\Supply\Service\ChangeStatus;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\RecordPurchase;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -89,7 +89,7 @@ class SupplyDemoCommand extends Command
                     item: $item,
                     quantity: $quantity,
                     unit: $unit,
-                    needBy: new DateTime($urgent ? '+1 day' : '+' . random_int(3, 14) . ' days'),
+                    needBy: new DateTimeImmutable($urgent ? '+1 day' : '+' . random_int(3, 14) . ' days'),
                     urgent: $urgent,
                     site: 'Цех №2',
                 ));

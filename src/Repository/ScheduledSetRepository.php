@@ -6,7 +6,7 @@ use App\Entity\Car;
 use App\Entity\ScheduledSet;
 use App\Entity\TelegramUser;
 use App\Service\KyivTime;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
@@ -46,7 +46,7 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findBetween(DateTime $from, DateTime $to): array
+    public function findBetween(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.car', 'c')->addSelect('c')
@@ -64,7 +64,7 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findUpcomingByCar(Car $car, DateTime $since): array
+    public function findUpcomingByCar(Car $car, DateTimeImmutable $since): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.telegramUserId', 'u')->addSelect('u')
@@ -80,7 +80,7 @@ class ScheduledSetRepository extends ServiceEntityRepository
      *
      * @return ScheduledSet[]
      */
-    public function findUpcomingByUser(TelegramUser $user, DateTime $since): array
+    public function findUpcomingByUser(TelegramUser $user, DateTimeImmutable $since): array
     {
         return $this->createQueryBuilder('s')
             ->leftJoin('s.car', 'c')->addSelect('c')

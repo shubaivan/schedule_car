@@ -11,7 +11,7 @@ use App\Supply\Enum\Unit;
 use App\Supply\Service\ChangeStatus;
 use App\Supply\Service\CreateRequest;
 use App\Supply\Service\SupplyNotifier;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -73,8 +73,8 @@ class OverdueCommandTest extends KernelTestCase
     public function testOverdueRequestIsRemindedAndFreshOneIsNot(): void
     {
         $author = $this->person();
-        $late = $this->request($author, new DateTime('-3 days'));
-        $fresh = $this->request($author, new DateTime('+5 days'));
+        $late = $this->request($author, new DateTimeImmutable('-3 days'));
+        $fresh = $this->request($author, new DateTimeImmutable('+5 days'));
 
         $this->command->execute([]);
 
@@ -89,7 +89,7 @@ class OverdueCommandTest extends KernelTestCase
     {
         $author = $this->person();
         $manager = $this->person(SupplyRole::Manager);
-        $closed = $this->request($author, new DateTime('-10 days'));
+        $closed = $this->request($author, new DateTimeImmutable('-10 days'));
 
         (self::getContainer()->get(ChangeStatus::class))(
             $closed,
@@ -112,7 +112,7 @@ class OverdueCommandTest extends KernelTestCase
     public function testSecondRunDoesNotRemindAgain(): void
     {
         $author = $this->person();
-        $late = $this->request($author, new DateTime('-3 days'));
+        $late = $this->request($author, new DateTimeImmutable('-3 days'));
 
         $this->command->execute([]);
         self::assertContains($late->getNumber(), $this->notifier->reminded);
@@ -128,15 +128,15 @@ class OverdueCommandTest extends KernelTestCase
     public function testMovedDeadlineRemindsAgain(): void
     {
         $author = $this->person();
-        $late = $this->request($author, new DateTime('-10 days'));
+        $late = $this->request($author, new DateTimeImmutable('-10 days'));
 
         $this->command->execute([]);
         $this->notifier->reminded = [];
 
         // Нагадали 5 днів тому, потім строк перенесли на «вчора»: новий строк
         // пізніший за мітку — отже, це вже інше прострочення.
-        $late->setOverdueNotifiedAt(new DateTime('-5 days'));
-        $late->setNeedBy(new DateTime('-1 day'));
+        $late->setOverdueNotifiedAt(new DateTimeImmutable('-5 days'));
+        $late->setNeedBy(new DateTimeImmutable('-1 day'));
         $this->em->flush();
 
         $this->command->execute([]);
@@ -148,7 +148,7 @@ class OverdueCommandTest extends KernelTestCase
     public function testForceRemindsEvenWhenAlreadyNotified(): void
     {
         $author = $this->person();
-        $late = $this->request($author, new DateTime('-3 days'));
+        $late = $this->request($author, new DateTimeImmutable('-3 days'));
 
         $this->command->execute([]);
         $this->notifier->reminded = [];
@@ -161,7 +161,7 @@ class OverdueCommandTest extends KernelTestCase
     public function testDryRunSendsNothing(): void
     {
         $author = $this->person();
-        $late = $this->request($author, new DateTime('-2 days'));
+        $late = $this->request($author, new DateTimeImmutable('-2 days'));
 
         $this->command->execute(['--dry-run' => true]);
 
@@ -170,7 +170,7 @@ class OverdueCommandTest extends KernelTestCase
         self::assertNull($late->getOverdueNotifiedAt());
     }
 
-    private function request(TelegramUser $author, DateTime $needBy): SupplyRequest
+    private function request(TelegramUser $author, DateTimeImmutable $needBy): SupplyRequest
     {
         return (self::getContainer()->get(CreateRequest::class))(
             $author,

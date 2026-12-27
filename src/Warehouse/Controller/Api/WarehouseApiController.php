@@ -21,7 +21,7 @@ use App\Warehouse\Repository\WhSiteRepository;
 use App\Warehouse\Service\ActivityLog;
 use App\Warehouse\Service\DocumentStore;
 use App\Warehouse\Service\WarehouseDirectory;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -66,7 +66,7 @@ class WarehouseApiController extends AbstractWarehouseApiController
             'actions' => array_map(static fn (ActivityAction $a) => ['value' => $a->value, 'label' => $a->label(), 'emoji' => $a->emoji()], ActivityAction::cases()),
             'subjectTypes' => ActivityLog::TYPES,
             'can' => ['edit' => $this->isGranted('PLAN_WAREHOUSE_EDIT')],
-            'today' => new DateTime('today')->format('Y-m-d'),
+            'today' => new DateTimeImmutable('today')->format('Y-m-d'),
         ]);
     }
 
@@ -77,8 +77,8 @@ class WarehouseApiController extends AbstractWarehouseApiController
         $q = $request->query;
         $user = $q->getInt('user') ? $em->find(TelegramUser::class, $q->getInt('user')) : null;
         $type = (string) $q->get('type', '');
-        $from = DateTime::createFromFormat('!Y-m-d', (string) $q->get('from', '')) ?: null;
-        $to = DateTime::createFromFormat('!Y-m-d', (string) $q->get('to', '')) ?: null;
+        $from = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $q->get('from', '')) ?: null;
+        $to = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $q->get('to', '')) ?: null;
 
         $entries = $journal->search(
             $user,

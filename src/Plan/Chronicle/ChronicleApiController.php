@@ -27,7 +27,7 @@ use App\Tasks\Service\TaskPolicy;
 use App\Tasks\Service\TaskPresenter;
 use App\Tasks\Service\TaskService;
 use App\Warehouse\Enum\MovementType;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
@@ -407,6 +407,6 @@ final class ChronicleApiController extends TasksController
 
     private static function atom(string $value): string
     {
-        return new DateTime($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
+        return new DateTimeImmutable($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
     }
 }

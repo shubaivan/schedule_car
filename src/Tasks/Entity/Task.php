@@ -7,7 +7,7 @@ use App\Plan\Counterparty\Entity\Counterparty;
 use App\Supply\Entity\Department;
 use App\Tasks\Enum\TaskStatus;
 use App\Tasks\Repository\TaskRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -63,25 +63,25 @@ class Task
     #[ORM\JoinColumn(name: 'creator_id', nullable: false)]
     private TelegramUser $creator;
 
-    #[ORM\Column(name: 'due_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $dueAt = null;
+    #[ORM\Column(name: 'due_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $dueAt = null;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $createdAt;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(name: 'last_activity_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $lastActivityAt;
+    #[ORM\Column(name: 'last_activity_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $lastActivityAt;
 
-    #[ORM\Column(name: 'closed_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $closedAt = null;
+    #[ORM\Column(name: 'closed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $closedAt = null;
 
     /**
      * Кошик задач: видалена задача зникає з дошки, списків, пошуку, Хроніки, Огляду й сповіщень
      * (TaskPolicy::canView, TaskRepository::visibleTo, TaskVisibility::sql), 30 днів її можна
      * відновити, далі tasks:trash:purge видаляє її остаточно.
      */
-    #[ORM\Column(name: 'deleted_at', type: Types::DATETIME_MUTABLE, nullable: true, options: ['comment' => 'Кошик: коли видалено (NULL — жива задача)'])]
-    private ?DateTime $deletedAt = null;
+    #[ORM\Column(name: 'deleted_at', type: Types::DATETIME_IMMUTABLE, nullable: true, options: ['comment' => 'Кошик: коли видалено (NULL — жива задача)'])]
+    private ?DateTimeImmutable $deletedAt = null;
 
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
     #[ORM\JoinColumn(name: 'deleted_by_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL', options: ['comment' => 'Кошик: хто видалив'])]
@@ -117,9 +117,9 @@ class Task
         $this->labels = new ArrayCollection();
     }
 
-    public static function now(): DateTime
+    public static function now(): DateTimeImmutable
     {
-        return new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        return new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
     }
 
     public function getId(): ?int
@@ -193,12 +193,12 @@ class Task
         return $this->creator;
     }
 
-    public function getDueAt(): ?DateTime
+    public function getDueAt(): ?DateTimeImmutable
     {
         return $this->dueAt;
     }
 
-    public function setDueAt(?DateTime $dueAt): self
+    public function setDueAt(?DateTimeImmutable $dueAt): self
     {
         $this->dueAt = $dueAt;
 
@@ -210,36 +210,36 @@ class Task
         return $this->dueAt !== null && ! $this->status->isClosed() && $this->dueAt < self::now();
     }
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(DateTime $at): self
+    public function setCreatedAt(DateTimeImmutable $at): self
     {
         $this->createdAt = $at;
 
         return $this;
     }
 
-    public function getLastActivityAt(): DateTime
+    public function getLastActivityAt(): DateTimeImmutable
     {
         return $this->lastActivityAt;
     }
 
-    public function touch(?DateTime $at = null): self
+    public function touch(?DateTimeImmutable $at = null): self
     {
         $this->lastActivityAt = $at ?? self::now();
 
         return $this;
     }
 
-    public function getClosedAt(): ?DateTime
+    public function getClosedAt(): ?DateTimeImmutable
     {
         return $this->closedAt;
     }
 
-    public function getDeletedAt(): ?DateTime
+    public function getDeletedAt(): ?DateTimeImmutable
     {
         return $this->deletedAt;
     }
@@ -255,7 +255,7 @@ class Task
     }
 
     /** У кошик (м'яке видалення). */
-    public function markDeleted(TelegramUser $by, ?DateTime $at = null): self
+    public function markDeleted(TelegramUser $by, ?DateTimeImmutable $at = null): self
     {
         $this->deletedAt = $at ?? self::now();
         $this->deletedBy = $by;

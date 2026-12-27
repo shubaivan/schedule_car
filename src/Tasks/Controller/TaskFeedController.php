@@ -15,7 +15,7 @@ use App\Tasks\Search\TaskSearch;
 use App\Tasks\Service\TaskPolicy;
 use App\Tasks\Service\TaskPresenter;
 use App\Tasks\Service\TaskService;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use InvalidArgumentException;
@@ -394,6 +394,6 @@ class TaskFeedController extends TasksController
     /** Час із бази (стіна Києва, без поясу) → ISO з поясом, як решта API. */
     private static function atom(string $value): string
     {
-        return new DateTime($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
+        return new DateTimeImmutable($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
     }
 }

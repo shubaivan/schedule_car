@@ -6,7 +6,7 @@ use App\Entity\EntityTrait\CreatedUpdatedAtAwareTrait;
 use App\Repository\ScheduledSetRepository;
 use App\Service\KyivTime;
 use App\Validator\ScheduleLimit;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
@@ -44,8 +44,8 @@ class ScheduledSet
     private int $hour;
 
     #[NotBlank]
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $scheduledAt;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $scheduledAt;
 
     #[NotBlank]
     #[ORM\ManyToOne(targetEntity: TelegramUser::class, inversedBy: 'scheduledSet')]
@@ -136,12 +136,12 @@ class ScheduledSet
         return $this;
     }
 
-    public function getScheduledAt(): DateTime
+    public function getScheduledAt(): DateTimeImmutable
     {
         return $this->scheduledAt;
     }
 
-    public function setScheduledAt(DateTime $scheduledAt): ScheduledSet
+    public function setScheduledAt(DateTimeImmutable $scheduledAt): ScheduledSet
     {
         $this->scheduledAt = $scheduledAt;
 
@@ -184,12 +184,10 @@ class ScheduledSet
         return $this;
     }
 
-    public function getScheduledDateTime(): DateTime
+    public function getScheduledDateTime(): DateTimeImmutable
     {
-        $scheduledByCurrentUserDate = KyivTime::now();
-        $scheduledByCurrentUserDate->setDate($this->getYear(), $this->getMonth(), $this->getDay());
-        $scheduledByCurrentUserDate->setTime($this->getHour(), 0);
-
-        return $scheduledByCurrentUserDate;
+        return KyivTime::now()
+            ->setDate($this->getYear(), $this->getMonth(), $this->getDay())
+            ->setTime($this->getHour(), 0);
     }
 }

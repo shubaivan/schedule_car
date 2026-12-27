@@ -6,7 +6,7 @@ use App\Warehouse\Entity\WhItem;
 use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Repository\WhItemRepository;
 use App\Warehouse\Repository\WhSiteRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -110,7 +110,7 @@ class WarehouseStock
     /**
      * Що зараз стоїть на місці: і поштучні, і залишки «кількістю».
      *
-     * @return list<array{item: WhItem, quantity: int, since: ?DateTime, rate: ?string}>
+     * @return list<array{item: WhItem, quantity: int, since: ?DateTimeImmutable, rate: ?string}>
      */
     public function contentsOf(WhSite $site): array
     {

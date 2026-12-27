@@ -29,7 +29,7 @@ use App\Warehouse\Enum\ActivityAction;
 use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Service\ActivityLog;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -215,7 +215,7 @@ class PlanEventCoverageTest extends KernelTestCase
         $log = self::getContainer()->get(ActivityLog::class);
 
         $this->begin();
-        $movement = (self::getContainer()->get(RecordMovement::class))(MovementType::Receipt, new DateTime('2026-11-15'), null, $warehouse, [['item' => $item, 'quantity' => 1]], $manager);
+        $movement = (self::getContainer()->get(RecordMovement::class))(MovementType::Receipt, new DateTimeImmutable('2026-11-15'), null, $warehouse, [['item' => $item, 'quantity' => 1]], $manager);
         // Контролер після руху пише «рух» у журнал складу — у plan_event другої події не буде.
         $log->record(ActivityAction::Move, $movement, $manager, WhActivity::CHANNEL_ADMIN, 'ззовні → склад');
         $log->record(ActivityAction::Move, $item, $manager, WhActivity::CHANNEL_ADMIN, 'рух');

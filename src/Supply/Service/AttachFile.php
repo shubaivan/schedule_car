@@ -11,7 +11,7 @@ use App\Supply\Entity\SupplyAttachment;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Enum\AttachmentType;
 use App\Supply\Exception\SupplyException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
@@ -178,7 +178,7 @@ class AttachFile
             '%s/%s/%s-%s%s',
             $request->getCreatedAt()->format('Y'),
             str_replace('/', '-', $request->getNumber()),
-            new DateTime('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
+            new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
             bin2hex(random_bytes(8)),
             $extension !== '' ? '.' . $extension : '',
         );

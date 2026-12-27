@@ -6,7 +6,7 @@ use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Exception\WarehouseException;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -81,7 +81,7 @@ final class StockLockTest extends KernelTestCase
             'client' => [(int) $client->getId()],
         ];
 
-        $record(MovementType::Receipt, new DateTime('2026-09-01'), null, $warehouse, [['item' => $item, 'quantity' => 10]], $manager);
+        $record(MovementType::Receipt, new DateTimeImmutable('2026-09-01'), null, $warehouse, [['item' => $item, 'quantity' => 10]], $manager);
 
         // «Інший запит» записує свою відвантаження й тримає рядок позиції.
         $other = $this->otherConnection();
@@ -91,7 +91,7 @@ final class StockLockTest extends KernelTestCase
         $this->em->getConnection()->executeStatement("SET lock_timeout = '300ms'");
 
         try {
-            $record(MovementType::Shipment, new DateTime('2026-09-02'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
+            $record(MovementType::Shipment, new DateTimeImmutable('2026-09-02'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
             self::fail('рух мав чекати на блокування позиції');
         } catch (Throwable $e) {
             // 55P03 lock_not_available — саме на рядку wh_item, до будь-якої перевірки залишку.
@@ -105,9 +105,9 @@ final class StockLockTest extends KernelTestCase
         $this->em->getConnection()->executeStatement('SET lock_timeout = 0');
 
         // Після звільнення: 6 з 10 — так, ще 6 — ні (лишилось 4).
-        $record(MovementType::Shipment, new DateTime('2026-09-03'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
+        $record(MovementType::Shipment, new DateTimeImmutable('2026-09-03'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
         $this->expectException(WarehouseException::class);
-        $record(MovementType::Shipment, new DateTime('2026-09-04'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
+        $record(MovementType::Shipment, new DateTimeImmutable('2026-09-04'), $warehouse, $site, [['item' => $item, 'quantity' => 6]], $manager);
     }
 
     private function otherConnection(): Connection

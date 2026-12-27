@@ -7,7 +7,7 @@ use App\Repository\ScheduledSetRepository;
 use App\Service\ChatScreen;
 use App\Service\TelegramUserService;
 use App\Telegram\Start\Command\StartCommand;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -43,7 +43,7 @@ class MyTrips
             return;
         }
 
-        $sets = $this->repository->findUpcomingByUser($user, new DateTime('today', new DateTimeZone('Europe/Kyiv')));
+        $sets = $this->repository->findUpcomingByUser($user, new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
 
         $lines = ['🚗 <b>Мої поїздки</b>'];
         $markup = InlineKeyboardMarkup::make();

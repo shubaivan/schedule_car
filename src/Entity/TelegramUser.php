@@ -10,7 +10,6 @@ use App\Repository\TelegramUserRepository;
 use App\Supply\Entity\Department;
 use App\Supply\Enum\SupplyRole;
 use App\Tasks\Enum\WorkRole;
-use DateTime;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -69,8 +68,8 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
     #[ORM\Column(name: 'access_status', type: 'string', length: 16, enumType: AccessStatus::class, nullable: false, options: ['default' => 'pending'])]
     private AccessStatus $accessStatus = AccessStatus::Pending;
 
-    #[ORM\Column(name: 'access_decided_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $accessDecidedAt = null;
+    #[ORM\Column(name: 'access_decided_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $accessDecidedAt = null;
 
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
     #[ORM\JoinColumn(name: 'access_decided_by_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
@@ -80,8 +79,8 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
      * Прибраний зі списку людей: випадкові реєстрації не мають засмічувати
      * довідник. Рядок лишається, бо на людині може висіти історія заявок.
      */
-    #[ORM\Column(name: 'archived_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $archivedAt = null;
+    #[ORM\Column(name: 'archived_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $archivedAt = null;
 
     #[ORM\ManyToOne(targetEntity: Department::class)]
     #[ORM\JoinColumn(name: 'department_id', referencedColumnName: 'id', nullable: true)]
@@ -107,8 +106,8 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
     #[ORM\Column(name: 'work_role', type: 'string', length: 16, enumType: WorkRole::class, nullable: true)]
     private ?WorkRole $workRole = null;
 
-    #[ORM\Column(name: 'last_seen_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $lastSeenAt = null;
+    #[ORM\Column(name: 'last_seen_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $lastSeenAt = null;
 
     /**
      * Суперадмін «Плану» (журнал аудиту). Видається лише з консолі, в інтерфейсі
@@ -316,12 +315,12 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
         $this->accessDecidedBy = $by;
         $this->accessDecidedAt = $status === AccessStatus::Pending
             ? null
-            : new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+            : new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
 
         return $this;
     }
 
-    public function getAccessDecidedAt(): ?DateTime
+    public function getAccessDecidedAt(): ?DateTimeImmutable
     {
         return $this->accessDecidedAt;
     }
@@ -332,7 +331,7 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
     }
 
     /** «Іван Петренко (@ivan)» або телефон, якщо імені немає. */
-    public function getArchivedAt(): ?DateTime
+    public function getArchivedAt(): ?DateTimeImmutable
     {
         return $this->archivedAt;
     }
@@ -344,7 +343,7 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
 
     public function archive(?TelegramUser $by = null): TelegramUser
     {
-        $this->archivedAt = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->archivedAt = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $this->archivedBy = $by;
 
         return $this;
@@ -409,14 +408,14 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
         return $this;
     }
 
-    public function getLastSeenAt(): ?DateTime
+    public function getLastSeenAt(): ?DateTimeImmutable
     {
         return $this->lastSeenAt;
     }
 
     public function touchLastSeen(): TelegramUser
     {
-        $this->lastSeenAt = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->lastSeenAt = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
 
         return $this;
     }

@@ -4,7 +4,7 @@ namespace App\Tasks\Entity;
 
 use App\Entity\TelegramUser;
 use App\Tasks\Repository\TaskMessageRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
@@ -57,11 +57,11 @@ class TaskMessage
     #[ORM\Column(type: Types::JSON, options: ['default' => '[]'])]
     private array $mentions = [];
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $createdAt;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $createdAt;
 
-    #[ORM\Column(name: 'deleted_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $deletedAt = null;
+    #[ORM\Column(name: 'deleted_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $deletedAt = null;
 
     /** Відповідь на повідомлення (цитата над текстом). */
     #[ORM\ManyToOne(targetEntity: self::class)]
@@ -71,18 +71,18 @@ class TaskMessage
     #[ORM\Column(name: 'event_type', type: 'string', length: 16, nullable: true)]
     private ?string $eventType = null;
 
-    #[ORM\Column(name: 'edited_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $editedAt = null;
+    #[ORM\Column(name: 'edited_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $editedAt = null;
 
-    #[ORM\Column(name: 'pinned_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $pinnedAt = null;
+    #[ORM\Column(name: 'pinned_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $pinnedAt = null;
 
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
     #[ORM\JoinColumn(name: 'pinned_by_id', nullable: true, onDelete: 'SET NULL')]
     private ?TelegramUser $pinnedBy = null;
 
-    #[ORM\Column(name: 'changed_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $changedAt = null;
+    #[ORM\Column(name: 'changed_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $changedAt = null;
 
     /** @var Collection<int, TaskAttachment> */
     #[ORM\OneToMany(targetEntity: TaskAttachment::class, mappedBy: 'message', cascade: ['persist'])]
@@ -137,19 +137,19 @@ class TaskMessage
         return array_values(array_map('intval', $this->mentions));
     }
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
     }
 
-    public function setCreatedAt(DateTime $at): self
+    public function setCreatedAt(DateTimeImmutable $at): self
     {
         $this->createdAt = $at;
 
         return $this;
     }
 
-    public function getDeletedAt(): ?DateTime
+    public function getDeletedAt(): ?DateTimeImmutable
     {
         return $this->deletedAt;
     }
@@ -197,7 +197,7 @@ class TaskMessage
         return $this;
     }
 
-    public function getEditedAt(): ?DateTime
+    public function getEditedAt(): ?DateTimeImmutable
     {
         return $this->editedAt;
     }
@@ -219,7 +219,7 @@ class TaskMessage
         return $this;
     }
 
-    public function getPinnedAt(): ?DateTime
+    public function getPinnedAt(): ?DateTimeImmutable
     {
         return $this->pinnedAt;
     }
@@ -229,7 +229,7 @@ class TaskMessage
         return $this->pinnedBy;
     }
 
-    public function getChangedAt(): ?DateTime
+    public function getChangedAt(): ?DateTimeImmutable
     {
         return $this->changedAt;
     }

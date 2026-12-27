@@ -3,7 +3,7 @@
 namespace App\Plan\Planfix;
 
 use App\Tasks\Enum\TaskStatus;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use JsonException;
 use RuntimeException;
@@ -36,7 +36,7 @@ final readonly class PlanfixStaging
      * allDone: усі задачі Planfix лягають «Виконаними», і скасовані теж (Олександр 21.11: усе з Planfix —
      * виконане, зайве він сам прибере в кошик); етап воронки зберігається міткою.
      *
-     * @param array{since?: ?DateTime, only?: string, events?: string, includeHidden?: bool, cleanupUnapplied?: bool, files?: ?string, allDone?: bool} $options
+     * @param array{since?: ?DateTimeImmutable, only?: string, events?: string, includeHidden?: bool, cleanupUnapplied?: bool, files?: ?string, allDone?: bool} $options
      *
      * @return array<string, int|array<string, int>> лічильники
      */
@@ -127,7 +127,7 @@ final readonly class PlanfixStaging
         foreach ($tasks as $t) {
             $id = (int) $t['id'];
             $kind = PlanfixMapper::kind($t);
-            $created = PlanfixMapper::date((string) ($t['createDate'] ?? '')) ?? new DateTime('2000-01-01');
+            $created = PlanfixMapper::date((string) ($t['createDate'] ?? '')) ?? new DateTimeImmutable('2000-01-01');
 
             $raw = trim((string) ($t['status'] ?? ''));
             [$status, $stage] = PlanfixMapper::status($raw);
@@ -227,7 +227,7 @@ final readonly class PlanfixStaging
                 }
             }
 
-            $at = PlanfixMapper::date((string) ($a['dateTime'] ?? '')) ?? new DateTime($taskRows[$taskId]['created_at']);
+            $at = PlanfixMapper::date((string) ($a['dateTime'] ?? '')) ?? new DateTimeImmutable($taskRows[$taskId]['created_at']);
             [$decision, $eventType, $text] = PlanfixMapper::isNoise($type) && $events !== PlanfixMapper::EVENTS_ALL
                 ? [PlanfixMapper::ACTION_SKIP, null, '']
                 : PlanfixMapper::action($type, (string) ($a['description'] ?? ''), $events);

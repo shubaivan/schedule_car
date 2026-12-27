@@ -11,7 +11,7 @@ use App\Repository\TelegramUserRepository;
 use App\Tasks\Controller\TasksController;
 use App\Tasks\Search\Snippet;
 use App\Tasks\Service\TaskPresenter;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Doctrine\DBAL\ArrayParameterType;
@@ -357,6 +357,6 @@ final class SearchApiController extends TasksController
 
     private static function atom(string $value): string
     {
-        return new DateTime($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
+        return new DateTimeImmutable($value, new DateTimeZone('Europe/Kyiv'))->format(DateTimeInterface::ATOM);
     }
 }

@@ -9,7 +9,7 @@ use App\Repository\CarRepository;
 use App\Repository\ScheduledSetRepository;
 use App\Service\ChatScreen;
 use App\Service\TelegramUserService;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Override;
@@ -249,7 +249,7 @@ class BookCarConversation extends Conversation
             return;
         }
 
-        $when = DateTime::createFromFormat(
+        $when = DateTimeImmutable::createFromFormat(
             'Y-m-d H:i:s',
             sprintf('%s %02d:00:00', $this->date, $this->hour),
             new DateTimeZone('Europe/Kyiv'),
@@ -307,7 +307,7 @@ class BookCarConversation extends Conversation
 
     private function askHour(Nutgram $bot): void
     {
-        $day = DateTime::createFromFormat(
+        $day = DateTimeImmutable::createFromFormat(
             'Y-m-d H:i:s',
             $this->date . ' 00:00:00',
             new DateTimeZone('Europe/Kyiv'),
@@ -334,7 +334,7 @@ class BookCarConversation extends Conversation
     }
 
     /** Що вже зайнято цього дня — щоб вибирати час, бачачи сусідів. */
-    private function dayPicture(DateTime $day): string
+    private function dayPicture(DateTimeImmutable $day): string
     {
         $sets = $this->sets->findBetween($day, (clone $day)->modify('+1 day'));
         $sets = array_filter($sets, fn (ScheduledSet $set) => $set->getCar()->getId() === $this->carId);
@@ -360,9 +360,9 @@ class BookCarConversation extends Conversation
      *
      * @return int[]
      */
-    private function freeHours(DateTime $day): array
+    private function freeHours(DateTimeImmutable $day): array
     {
-        $now = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $isToday = $day->format('Y-m-d') === $now->format('Y-m-d');
         $from = $isToday ? (int) $now->format('H') + 1 : self::FIRST_HOUR;
 
@@ -377,7 +377,7 @@ class BookCarConversation extends Conversation
         return $free;
     }
 
-    private function hourKeyboard(DateTime $day): InlineKeyboardMarkup
+    private function hourKeyboard(DateTimeImmutable $day): InlineKeyboardMarkup
     {
         $markup = InlineKeyboardMarkup::make();
         $row = [];
@@ -405,7 +405,7 @@ class BookCarConversation extends Conversation
 
     private function dayKeyboard(): InlineKeyboardMarkup
     {
-        $today = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
         $markup = InlineKeyboardMarkup::make();
         $row = [];
 
@@ -430,7 +430,7 @@ class BookCarConversation extends Conversation
         return $markup;
     }
 
-    private function taken(?int $carId, DateTime $slot): bool
+    private function taken(?int $carId, DateTimeImmutable $slot): bool
     {
         if ($carId === null) {
             return false;
@@ -461,7 +461,7 @@ class BookCarConversation extends Conversation
         }
 
         if ($this->date !== null) {
-            $day = DateTime::createFromFormat('Y-m-d H:i:s', $this->date . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
+            $day = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $this->date . ' 00:00:00', new DateTimeZone('Europe/Kyiv'));
 
             if ($day !== false) {
                 $lines[] = '✅ День: <b>' . $this->formatter->day($day) . '</b>';

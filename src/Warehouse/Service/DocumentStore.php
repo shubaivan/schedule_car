@@ -10,7 +10,7 @@ use App\Warehouse\Entity\WhMovement;
 use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Enum\DocumentType;
 use App\Warehouse\Exception\WarehouseException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use League\Flysystem\FilesystemOperator;
@@ -164,7 +164,7 @@ class DocumentStore
             '%s/%d/%s-%s%s',
             $folder,
             $owner->getId(),
-            new DateTime('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
+            new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'),
             bin2hex(random_bytes(8)),
             $extension !== '' ? '.' . $extension : '',
         );
