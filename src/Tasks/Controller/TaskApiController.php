@@ -22,7 +22,7 @@ use App\Tasks\Repository\TaskRepository;
 use App\Tasks\Service\TaskPolicy;
 use App\Tasks\Service\TaskPresenter;
 use App\Tasks\Service\TaskService;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -483,7 +483,7 @@ class TaskApiController extends TasksController
         // Правки, видалення й закріплення вже показаних повідомлень — з моменту
         // попереднього опитування (сервер віддає свій «now», клієнт повертає його).
         $changed = [];
-        $since = DateTime::createFromFormat(DateTimeInterface::ATOM, (string) $request->query->get('changedSince'));
+        $since = DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, (string) $request->query->get('changedSince'));
 
         if ($since !== false && $after > 0) {
             $changed = $this->messages->changedSince($task, $since->setTimezone(new DateTimeZone('Europe/Kyiv')), $after);

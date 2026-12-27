@@ -22,7 +22,7 @@ use App\Supply\Service\CreateRequest;
 use App\Supply\Service\MarkRequest;
 use App\Supply\Service\RecordPurchase;
 use App\Supply\Service\RequestPresenter;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -104,7 +104,7 @@ class RequestApiController extends AbstractController
         $needBy = null;
 
         if (($data['needBy'] ?? '') !== '') {
-            $needBy = DateTime::createFromFormat('!Y-m-d', (string) $data['needBy'], new DateTimeZone('Europe/Kyiv')) ?: null;
+            $needBy = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $data['needBy'], new DateTimeZone('Europe/Kyiv')) ?: null;
 
             if ($needBy === null) {
                 return $this->error('Дата — у форматі РРРР-ММ-ДД.');
@@ -313,7 +313,7 @@ class RequestApiController extends AbstractController
         $purchasedAt = null;
 
         if (! empty($payload['purchasedAt'])) {
-            $purchasedAt = DateTime::createFromFormat(
+            $purchasedAt = DateTimeImmutable::createFromFormat(
                 'Y-m-d H:i:s',
                 $payload['purchasedAt'] . ' 00:00:00',
                 new DateTimeZone('Europe/Kyiv'),

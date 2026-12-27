@@ -9,7 +9,7 @@ use App\Warehouse\Entity\WhSite;
 use App\Warehouse\Enum\ItemState;
 use App\Warehouse\Repository\WhDocumentRepository;
 use App\Warehouse\Repository\WhMovementRepository;
-use DateTime;
+use DateTimeImmutable;
 
 /**
  * Картки складу в боті: відповідь на скан наклейки чи перехід за посиланням.
@@ -27,9 +27,9 @@ class WarehouseCards
     ) {
     }
 
-    public function item(WhItem $item, bool $withMoney, ?DateTime $today = null): string
+    public function item(WhItem $item, bool $withMoney, ?DateTimeImmutable $today = null): string
     {
-        $today ??= new DateTime('today');
+        $today ??= new DateTimeImmutable('today');
 
         $lines = [
             sprintf('%s <b>%s</b>', $item->getCategory()->getEmoji() ?? '📦', $this->e($item->getName())),

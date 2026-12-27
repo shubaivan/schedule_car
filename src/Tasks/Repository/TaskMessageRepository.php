@@ -4,6 +4,7 @@ namespace App\Tasks\Repository;
 
 use App\Tasks\Entity\Task;
 use App\Tasks\Entity\TaskMessage;
+use DateTimeImmutable;
 use DateTimeInterface;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
@@ -49,7 +50,7 @@ class TaskMessageRepository extends ServiceEntityRepository
             ->andWhere('m.changedAt >= :since')
             ->setParameter('task', $task)
             ->setParameter('upTo', $upToId)
-            ->setParameter('since', $since, Types::DATETIME_MUTABLE)
+            ->setParameter('since', DateTimeImmutable::createFromInterface($since), Types::DATETIME_IMMUTABLE)
             ->orderBy('m.id', SortDirection::Ascending)
             ->getQuery()
             ->getResult();

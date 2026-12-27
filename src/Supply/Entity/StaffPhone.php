@@ -6,7 +6,7 @@ use App\Entity\EntityTrait\CreatedUpdatedAtAwareTrait;
 use App\Entity\TelegramUser;
 use App\Supply\Enum\SupplyRole;
 use App\Supply\Repository\StaffPhoneRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -64,13 +64,13 @@ class StaffPhone
     #[ORM\JoinColumn(name: 'applied_to_id', nullable: true, onDelete: 'SET NULL')]
     private ?TelegramUser $appliedTo = null;
 
-    #[ORM\Column(name: 'applied_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $appliedAt = null;
+    #[ORM\Column(name: 'applied_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $appliedAt = null;
 
     #[ORM\PrePersist]
     public function onPrePersist(): void
     {
-        $now = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $this->setCreatedAt($now);
         $this->setUpdatedAt($now);
     }
@@ -78,7 +78,7 @@ class StaffPhone
     #[ORM\PreUpdate]
     public function onPreUpdate(): void
     {
-        $this->setUpdatedAt(new DateTime('now', new DateTimeZone('Europe/Kyiv')));
+        $this->setUpdatedAt(new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv')));
     }
 
     public function getId(): ?int
@@ -163,7 +163,7 @@ class StaffPhone
         return $this->appliedTo;
     }
 
-    public function getAppliedAt(): ?DateTime
+    public function getAppliedAt(): ?DateTimeImmutable
     {
         return $this->appliedAt;
     }
@@ -171,7 +171,7 @@ class StaffPhone
     public function markApplied(TelegramUser $user): self
     {
         $this->appliedTo = $user;
-        $this->appliedAt = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->appliedAt = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
 
         return $this;
     }

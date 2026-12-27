@@ -4,7 +4,7 @@ namespace App\Supply\Entity;
 
 use App\Entity\TelegramUser;
 use App\Supply\Repository\SupplyCommentRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -33,12 +33,12 @@ class SupplyComment
     #[ORM\Column(type: Types::TEXT, nullable: false)]
     private string $text;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $created_at;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $created_at;
 
     public function __construct()
     {
-        $this->created_at = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->created_at = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
     }
 
     public function getId(): ?int
@@ -82,7 +82,7 @@ class SupplyComment
         return $this;
     }
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->created_at;
     }

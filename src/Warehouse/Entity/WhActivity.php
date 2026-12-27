@@ -5,7 +5,7 @@ namespace App\Warehouse\Entity;
 use App\Entity\TelegramUser;
 use App\Warehouse\Enum\ActivityAction;
 use App\Warehouse\Repository\WhActivityRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -61,8 +61,8 @@ class WhActivity
     #[ORM\Column(type: 'string', length: 500, nullable: true)]
     private ?string $details;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $at;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $at;
 
     public function __construct(
         ActivityAction $action,
@@ -80,7 +80,7 @@ class WhActivity
         $this->user = $user;
         $this->channel = $channel;
         $this->details = $details !== null ? mb_substr($details, 0, 500) : null;
-        $this->at = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->at = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
     }
 
     public function getId(): ?int
@@ -123,7 +123,7 @@ class WhActivity
         return $this->details;
     }
 
-    public function getAt(): DateTime
+    public function getAt(): DateTimeImmutable
     {
         return $this->at;
     }

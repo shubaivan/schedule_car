@@ -3,7 +3,7 @@
 namespace App\Tasks\Entity;
 
 use App\Entity\TelegramUser;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -26,8 +26,8 @@ class TaskMessageStar
     #[ORM\JoinColumn(name: 'user_id', nullable: false, onDelete: 'CASCADE')]
     private TelegramUser $user;
 
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $createdAt;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $createdAt;
 
     public function __construct(TaskMessage $message, TelegramUser $user)
     {

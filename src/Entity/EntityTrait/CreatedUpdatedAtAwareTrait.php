@@ -2,7 +2,7 @@
 
 namespace App\Entity\EntityTrait;
 
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -12,30 +12,30 @@ use Doctrine\ORM\Mapping as ORM;
  */
 trait CreatedUpdatedAtAwareTrait
 {
-    #[ORM\Column(name: 'created_at', type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $created_at;
+    #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $created_at;
 
-    #[ORM\Column(name: 'updated_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private DateTime $updated_at;
+    #[ORM\Column(name: 'updated_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private DateTimeImmutable $updated_at;
 
-    public function getCreatedAt(): DateTime
+    public function getCreatedAt(): DateTimeImmutable
     {
         return $this->created_at;
     }
 
-    public function setCreatedAt(DateTime $created_at): self
+    public function setCreatedAt(DateTimeImmutable $created_at): self
     {
         $this->created_at = $created_at;
 
         return $this;
     }
 
-    public function getUpdatedAt(): DateTime
+    public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updated_at;
     }
 
-    public function setUpdatedAt(DateTime $updated_at): self
+    public function setUpdatedAt(DateTimeImmutable $updated_at): self
     {
         $this->updated_at = $updated_at;
 
@@ -45,13 +45,13 @@ trait CreatedUpdatedAtAwareTrait
     #[ORM\PrePersist]
     public function prePersist(): void
     {
-        $this->created_at = new DateTime()->setTimezone(new DateTimeZone('Europe/Kyiv'));
-        $this->updated_at = new DateTime()->setTimezone(new DateTimeZone('Europe/Kyiv'));
+        $this->created_at = new DateTimeImmutable()->setTimezone(new DateTimeZone('Europe/Kyiv'));
+        $this->updated_at = new DateTimeImmutable()->setTimezone(new DateTimeZone('Europe/Kyiv'));
     }
 
     #[ORM\PreUpdate]
     public function preUpdate(): void
     {
-        $this->updated_at = new DateTime()->setTimezone(new DateTimeZone('Europe/Kyiv'));
+        $this->updated_at = new DateTimeImmutable()->setTimezone(new DateTimeZone('Europe/Kyiv'));
     }
 }

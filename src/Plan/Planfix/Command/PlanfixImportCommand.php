@@ -6,7 +6,7 @@ use App\Plan\Planfix\PlanfixApplier;
 use App\Plan\Planfix\PlanfixImportGuard;
 use App\Plan\Planfix\PlanfixMapper;
 use App\Plan\Planfix\PlanfixStaging;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use JsonException;
@@ -94,7 +94,7 @@ final class PlanfixImportCommand extends Command
         $since = null;
 
         if ($input->getOption('since') !== null) {
-            $since = DateTime::createFromFormat('!Y-m-d', (string) $input->getOption('since'), new DateTimeZone('Europe/Kyiv'));
+            $since = DateTimeImmutable::createFromFormat('!Y-m-d', (string) $input->getOption('since'), new DateTimeZone('Europe/Kyiv'));
 
             if ($since === false) {
                 $io->error('--since: дата РРРР-ММ-ДД.');
@@ -111,7 +111,7 @@ final class PlanfixImportCommand extends Command
             return Command::INVALID;
         }
 
-        $batch = (string) ($input->getOption('batch') ?? 'pf-' . new DateTime('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'));
+        $batch = (string) ($input->getOption('batch') ?? 'pf-' . new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Ymd-His'));
 
         if (! preg_match('/^[A-Za-z0-9._-]{1,40}$/', $batch)) {
             $io->error('--batch: латиниця, цифри, «.-_», до 40 символів.');

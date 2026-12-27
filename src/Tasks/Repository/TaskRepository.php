@@ -6,7 +6,7 @@ use App\Entity\TelegramUser;
 use App\Tasks\Entity\Task;
 use App\Tasks\Entity\TaskMember;
 use App\Tasks\Enum\TaskStatus;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\ORM\QueryBuilder;
@@ -141,7 +141,7 @@ class TaskRepository extends ServiceEntityRepository
     /**
      * «Без руху» — від цього моменту назад остання активність (повідомлення, статус, правка).
      */
-    public static function staleBefore(int $days): DateTime
+    public static function staleBefore(int $days): DateTimeImmutable
     {
         return Task::now()->modify(sprintf('-%d days', $days));
     }

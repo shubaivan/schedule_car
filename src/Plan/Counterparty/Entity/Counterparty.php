@@ -9,7 +9,7 @@ use App\Plan\Counterparty\Enum\LegalForm;
 use App\Plan\Counterparty\Enum\PaymentTerms;
 use App\Plan\Counterparty\Enum\VatStatus;
 use App\Plan\Counterparty\Repository\CounterpartyRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -117,8 +117,8 @@ class Counterparty
     #[ORM\Column(name: 'external_code', type: 'string', length: 64, nullable: true)]
     private ?string $externalCode = null;
 
-    #[ORM\Column(name: 'archived_at', type: Types::DATETIME_MUTABLE, nullable: true)]
-    private ?DateTime $archivedAt = null;
+    #[ORM\Column(name: 'archived_at', type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?DateTimeImmutable $archivedAt = null;
 
     #[ORM\ManyToOne(targetEntity: TelegramUser::class)]
     #[ORM\JoinColumn(name: 'archived_by_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
@@ -401,7 +401,7 @@ class Counterparty
         return $this->archivedAt !== null;
     }
 
-    public function getArchivedAt(): ?DateTime
+    public function getArchivedAt(): ?DateTimeImmutable
     {
         return $this->archivedAt;
     }
@@ -413,7 +413,7 @@ class Counterparty
 
     public function archive(?TelegramUser $by): self
     {
-        $this->archivedAt = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->archivedAt = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
         $this->archivedBy = $by;
 
         return $this;

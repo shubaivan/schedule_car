@@ -21,7 +21,7 @@ use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Service\ActivityLog;
 use App\Warehouse\Service\RecordMovement;
 use App\Warehouse\Service\WarehouseStock;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -220,7 +220,7 @@ class WarehouseApiTest extends WebTestCase
         $warehouse = $this->warehouse();
         $site = $this->site($this->client());
         $rings = $this->item(Tracking::Bulk);
-        self::getContainer()->get(RecordMovement::class)(MovementType::Receipt, new DateTime('2026-11-01'), null, $warehouse, [['item' => $rings, 'quantity' => 5]], $manager);
+        self::getContainer()->get(RecordMovement::class)(MovementType::Receipt, new DateTimeImmutable('2026-11-01'), null, $warehouse, [['item' => $rings, 'quantity' => 5]], $manager);
         $this->browser->loginUser($manager);
         $events = $this->events();
         $movements = $this->em->getRepository(WhMovement::class)->count([]);
@@ -238,7 +238,7 @@ class WarehouseApiTest extends WebTestCase
         $manager = $this->person();
         $warehouse = $this->warehouse();
         $item = $this->item(Tracking::Bulk);
-        self::getContainer()->get(RecordMovement::class)(MovementType::Receipt, new DateTime('2026-11-01'), null, $warehouse, [['item' => $item, 'quantity' => 5]], $manager);
+        self::getContainer()->get(RecordMovement::class)(MovementType::Receipt, new DateTimeImmutable('2026-11-01'), null, $warehouse, [['item' => $item, 'quantity' => 5]], $manager);
         $this->browser->loginUser($manager);
 
         $tmp = tempnam(sys_get_temp_dir(), 'wh');

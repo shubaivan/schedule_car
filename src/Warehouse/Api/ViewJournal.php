@@ -8,7 +8,7 @@ use App\Warehouse\Entity\WhItem;
 use App\Warehouse\Entity\WhMovement;
 use App\Warehouse\Enum\ActivityAction;
 use App\Warehouse\Service\ActivityLog;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 
 /**
@@ -43,7 +43,7 @@ final class ViewJournal
                 'id' => $subject->getId(),
                 'user' => $user->getId(),
                 'action' => ActivityAction::View->value,
-                'since' => new DateTime(sprintf('-%d minutes', self::THROTTLE_MINUTES))->format('Y-m-d H:i:s'),
+                'since' => new DateTimeImmutable(sprintf('-%d minutes', self::THROTTLE_MINUTES))->format('Y-m-d H:i:s'),
             ],
         );
 

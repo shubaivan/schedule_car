@@ -20,7 +20,7 @@ use App\Warehouse\Service\DocumentStore;
 use App\Warehouse\Service\RecordMovement;
 use App\Warehouse\Service\WarehouseDirectory;
 use App\Warehouse\Service\WarehouseFeed;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Throwable;
@@ -183,9 +183,9 @@ final class MovementWriter
             : throw new WarehouseException('Місце вказано неправильно — оберіть зі списку.');
     }
 
-    private function date(string $value): DateTime
+    private function date(string $value): DateTimeImmutable
     {
-        $date = DateTime::createFromFormat('!Y-m-d', trim($value));
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', trim($value));
 
         if ($date === false) {
             throw new WarehouseException('Вкажіть дату руху.');

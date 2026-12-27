@@ -26,7 +26,7 @@ use App\Tests\Warehouse\WarehouseFixtures;
 use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -386,9 +386,9 @@ class OverviewApiTest extends WebTestCase
         $this->em->flush();
 
         $record = self::getContainer()->get(RecordMovement::class);
-        $record(MovementType::Receipt, new DateTime(), null, $warehouse, [['item' => $locks, 'quantity' => 150], ['item' => $ties, 'quantity' => 30]], $manager);
+        $record(MovementType::Receipt, new DateTimeImmutable(), null, $warehouse, [['item' => $locks, 'quantity' => 150], ['item' => $ties, 'quantity' => 30]], $manager);
         // 90 замків поїхали на обʼєкт: на складі 60 < 100 — нестача; стяжок 30 ≥ 10 — ні.
-        $record(MovementType::Shipment, new DateTime(), $warehouse, $object, [['item' => $locks, 'quantity' => 90]], $manager);
+        $record(MovementType::Shipment, new DateTimeImmutable(), $warehouse, $object, [['item' => $locks, 'quantity' => 90]], $manager);
 
         $this->client->loginUser($manager);
         $data = $this->get('/api/plan/overview');
@@ -415,7 +415,7 @@ class OverviewApiTest extends WebTestCase
         $director = $this->user(WorkRole::Director, SupplyRole::Director);
         $car = new Car()->setCarNumber('ВО ' . random_int(1000, 9999) . ' ТТ');
         $this->em->persist($car);
-        $today = new DateTime('today 10:00', new DateTimeZone('Europe/Kyiv'));
+        $today = new DateTimeImmutable('today 10:00', new DateTimeZone('Europe/Kyiv'));
         $this->book($car, $director, $today);
         $this->book($car, $director, (clone $today)->modify('+1 hour'));
         $this->em->flush();
@@ -517,7 +517,7 @@ class OverviewApiTest extends WebTestCase
         return $task;
     }
 
-    private function book(Car $car, TelegramUser $user, DateTime $at): void
+    private function book(Car $car, TelegramUser $user, DateTimeImmutable $at): void
     {
         $set = new ScheduledSet()
             ->setCar($car)

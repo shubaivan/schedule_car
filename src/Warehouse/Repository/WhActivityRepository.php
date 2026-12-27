@@ -5,7 +5,7 @@ namespace App\Warehouse\Repository;
 use App\Entity\TelegramUser;
 use App\Warehouse\Entity\WhActivity;
 use App\Warehouse\Enum\ActivityAction;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 use SortDirection;
@@ -29,8 +29,8 @@ class WhActivityRepository extends ServiceEntityRepository
         ?TelegramUser $user = null,
         ?ActivityAction $action = null,
         ?string $subjectType = null,
-        ?DateTime $from = null,
-        ?DateTime $to = null,
+        ?DateTimeImmutable $from = null,
+        ?DateTimeImmutable $to = null,
         int $limit = 300,
     ): array {
         $qb = $this->createQueryBuilder('a')

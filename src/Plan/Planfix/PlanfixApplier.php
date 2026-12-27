@@ -5,7 +5,7 @@ namespace App\Plan\Planfix;
 use App\Tasks\Entity\TaskAttachment;
 use App\Tasks\Entity\TaskMessage;
 use App\Tasks\Service\AttachmentStorage;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use RuntimeException;
@@ -290,7 +290,7 @@ final readonly class PlanfixApplier
                  VALUES (nextval('task_attachment_id_seq'), ?, ?, ?, ?, ?, ?, '', ?, ?, ?, 'skipped', ?) RETURNING id",
                 [$messageId, $author, $f['name'], $f['mime'], (int) $f['size'], $f['sha256'], $f['kind'], $f['kind'] === TaskAttachment::KIND_OTHER ? TaskAttachment::PREVIEW_NONE : TaskAttachment::PREVIEW_PENDING, $at, self::DRIVE_NOTE],
             );
-            $relative = AttachmentStorage::relativePath($id, (string) $f['sha256'], (string) $f['name'], new DateTime($at));
+            $relative = AttachmentStorage::relativePath($id, (string) $f['sha256'], (string) $f['name'], new DateTimeImmutable($at));
             $copied[] = [$id, $relative];
             $this->storage->store($relative, (string) $f['local_path']);
             $this->db->executeStatement('UPDATE task_attachment SET path = ? WHERE id = ?', [$relative, $id]);

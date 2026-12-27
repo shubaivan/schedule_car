@@ -12,7 +12,7 @@ use App\Supply\Entity\SupplyStatusLog;
 use App\Supply\Enum\SupplyStatus;
 use App\Supply\Exception\SupplyException;
 use App\Supply\Repository\SupplyRequestRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -89,7 +89,7 @@ class CreateRequest
      */
     private function saveWithNumber(SupplyRequest $request, SupplyStatusLog $log): void
     {
-        $year = (int) new DateTime('now', new DateTimeZone('Europe/Kyiv'))->format('Y');
+        $year = (int) new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->format('Y');
 
         $this->events->transactional(function () use ($request, $log, $year): void {
             $this->em->getConnection()->executeStatement(

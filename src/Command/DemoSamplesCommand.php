@@ -19,7 +19,7 @@ use App\Warehouse\Enum\MovementType;
 use App\Warehouse\Enum\SiteKind;
 use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Service\RecordMovement;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -135,7 +135,7 @@ class DemoSamplesCommand extends Command
                 ->setPurchasePrice($price)
                 ->setRentalRate($rate)
                 ->setSupplier($supplier)
-                ->setPurchasedAt(new DateTime('-20 days'))
+                ->setPurchasedAt(new DateTimeImmutable('-20 days'))
                 ->setAttributes($attributes)
                 ->setDescription(self::NOTE)
                 ->setCreatedBy($admin);
@@ -147,7 +147,7 @@ class DemoSamplesCommand extends Command
 
         ($this->record)(
             MovementType::Receipt,
-            new DateTime('-20 days'),
+            new DateTimeImmutable('-20 days'),
             null,
             $store,
             array_map(static fn (WhItem $item, array $row) => ['item' => $item, 'quantity' => $row[6]], $items, self::ITEMS),
@@ -159,7 +159,7 @@ class DemoSamplesCommand extends Command
 
         ($this->record)(
             MovementType::Shipment,
-            new DateTime('-10 days'),
+            new DateTimeImmutable('-10 days'),
             $store,
             $site,
             [
@@ -173,8 +173,8 @@ class DemoSamplesCommand extends Command
             self::NOTE,
         );
 
-        ($this->record)(MovementType::Shipment, new DateTime('-5 days'), $store, $site, [['item' => $items[3], 'quantity' => 1]], $admin, 'ЗР-3', null, self::NOTE);
-        ($this->record)(MovementType::Return, new DateTime('-2 days'), $site, $store, [['item' => $items[0], 'quantity' => 20]], $admin, 'ЗР-4', null, self::NOTE);
+        ($this->record)(MovementType::Shipment, new DateTimeImmutable('-5 days'), $store, $site, [['item' => $items[3], 'quantity' => 1]], $admin, 'ЗР-3', null, self::NOTE);
+        ($this->record)(MovementType::Return, new DateTimeImmutable('-2 days'), $site, $store, [['item' => $items[0], 'quantity' => 20]], $admin, 'ЗР-4', null, self::NOTE);
 
         $io->success(sprintf('Склад: 4 позиції, клієнт «%s» з об\'єктом, 4 рухи.', self::CLIENT));
     }
@@ -206,7 +206,7 @@ class DemoSamplesCommand extends Command
         ];
 
         foreach ($trips as [$car, $day, $hour, $destination, $task]) {
-            $when = new DateTime($day, new DateTimeZone('Europe/Kyiv'))->setTime($hour, 0);
+            $when = new DateTimeImmutable($day, new DateTimeZone('Europe/Kyiv'))->setTime($hour, 0);
             $this->em->persist(
                 new ScheduledSet()
                     ->setCar($car)

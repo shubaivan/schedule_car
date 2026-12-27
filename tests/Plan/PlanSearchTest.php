@@ -2,6 +2,7 @@
 
 namespace App\Tests\Plan;
 
+use App\Plan\Search\PlanSearch;
 use App\Plan\Search\SearchProjector;
 use App\Supply\Enum\SupplyRole;
 use App\Tasks\Enum\WorkRole;
@@ -144,6 +145,27 @@ class PlanSearchTest extends WebTestCase
         self::assertTrue($page1['more']);
         $page2 = $this->search(['q' => $token, 'limit' => 2, 'offset' => 2]);
         self::assertEmpty(array_intersect(array_column($page1['hits'], 'id'), array_column($page2['hits'], 'id')));
+    }
+
+    public function testFacetCapKeepsTheNewestDocuments(): void
+    {
+        $token = 'кап' . substr(md5(uniqid()), 0, 6);
+        $conn = $this->em->getConnection();
+        $base = 900_000_000;
+        $sql = "INSERT INTO search_document (id, doc_type, subject_type, subject_id, ref_id, title, client, search_text, visible_all, created_at, updated_at)
+                SELECT :base + g, 'task', 'task', :base + g, :base + 500000000 + g, :title, :client, :text, true, :at, :at FROM generate_series(1, :n) g";
+        $conn->executeStatement($sql, ['base' => $base, 'title' => $token, 'client' => 'old-' . $token, 'text' => $token, 'at' => '2020-01-01 00:00:00', 'n' => PlanSearch::FACET_CAP + 4]);
+        $conn->executeStatement($sql, ['base' => $base + 10_000, 'title' => $token, 'client' => 'new-' . $token, 'text' => $token, 'at' => '2026-01-01 00:00:00', 'n' => 1]);
+
+        try {
+            $this->login($this->user(WorkRole::Manager, 'cap'));
+            $r = $this->search(['q' => $token]);
+
+            self::assertTrue($r['approximate']);
+            self::assertArrayHasKey('new-' . $token, self::facet($r, 'client', 'name'));
+        } finally {
+            $conn->executeStatement('DELETE FROM search_document WHERE id > ? AND id <= ?', [$base, $base + 10_001]);
+        }
     }
 
     public function testWarehouseIsVisibleOnlyWithWarehouseAccess(): void

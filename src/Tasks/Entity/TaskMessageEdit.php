@@ -3,7 +3,7 @@
 namespace App\Tasks\Entity;
 
 use App\Entity\TelegramUser;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
@@ -32,8 +32,8 @@ class TaskMessageEdit
     #[ORM\Column(name: 'old_text', type: Types::TEXT)]
     private string $oldText;
 
-    #[ORM\Column(name: 'edited_at', type: Types::DATETIME_MUTABLE)]
-    private DateTime $editedAt;
+    #[ORM\Column(name: 'edited_at', type: Types::DATETIME_IMMUTABLE)]
+    private DateTimeImmutable $editedAt;
 
     /** Що сталося з файлами в цій правці: «Прибрано: …; Додано: …» (NULL — лише текст). */
     #[ORM\Column(name: 'files_note', type: Types::TEXT, nullable: true)]
@@ -73,7 +73,7 @@ class TaskMessageEdit
         return $this->oldText;
     }
 
-    public function getEditedAt(): DateTime
+    public function getEditedAt(): DateTimeImmutable
     {
         return $this->editedAt;
     }

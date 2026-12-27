@@ -3,7 +3,7 @@
 namespace App\Entity;
 
 use App\Repository\CrmLoginRepository;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -53,8 +53,8 @@ class CrmLogin
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private ?string $target;
 
-    #[ORM\Column(type: Types::DATETIME_MUTABLE, nullable: false)]
-    private DateTime $at;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: false)]
+    private DateTimeImmutable $at;
 
     public function __construct(
         ?TelegramUser $user,
@@ -71,7 +71,7 @@ class CrmLogin
         $this->ip = $ip;
         $this->userAgent = $userAgent !== null ? mb_substr($userAgent, 0, 500) : null;
         $this->target = $target !== null ? mb_substr($target, 0, 255) : null;
-        $this->at = new DateTime('now', new DateTimeZone('Europe/Kyiv'));
+        $this->at = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'));
     }
 
     public function getId(): ?int
@@ -114,7 +114,7 @@ class CrmLogin
         return $this->target;
     }
 
-    public function getAt(): DateTime
+    public function getAt(): DateTimeImmutable
     {
         return $this->at;
     }

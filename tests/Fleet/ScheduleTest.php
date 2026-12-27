@@ -8,7 +8,7 @@ use App\Entity\TelegramUser;
 use App\Fleet\Service\TripFormatter;
 use App\Repository\ScheduledSetRepository;
 use App\Service\FleetDirectory;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
@@ -96,7 +96,7 @@ class ScheduleTest extends KernelTestCase
         // За межами тижня — у спільну картину не потрапляє.
         $this->booking('AA8888BB', '+20 days', 'Пізніше');
 
-        $from = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $from = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
         $found = $this->sets->findBetween($from, (clone $from)->modify('+7 days'));
 
         $numbers = array_map(static fn (ScheduledSet $s) => $s->getCar()->getCarNumber(), $found);
@@ -114,7 +114,7 @@ class ScheduleTest extends KernelTestCase
 
         $found = $this->sets->findUpcomingByCar(
             $mine->getCar(),
-            new DateTime('today', new DateTimeZone('Europe/Kyiv')),
+            new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')),
         );
 
         self::assertCount(1, $found);
@@ -130,7 +130,7 @@ class ScheduleTest extends KernelTestCase
     {
         $car = $this->fleet->saveCar(null, ['carNumber' => 'AB2020BB']);
         $user = $this->user();
-        $day = new DateTime('tomorrow', new DateTimeZone('Europe/Kyiv'));
+        $day = new DateTimeImmutable('tomorrow', new DateTimeZone('Europe/Kyiv'));
 
         for ($hour = 8; $hour < 16; ++$hour) {
             $this->em->persist($this->set($car, $user, (clone $day)->setTime($hour, 0), 'Рейс'));
@@ -155,7 +155,7 @@ class ScheduleTest extends KernelTestCase
     public function testBookingWithoutTaskIsValid(): void
     {
         $car = $this->fleet->saveCar(null, ['carNumber' => 'AB3030BB']);
-        $at = new DateTime('tomorrow', new DateTimeZone('Europe/Kyiv'))->setTime(9, 0);
+        $at = new DateTimeImmutable('tomorrow', new DateTimeZone('Europe/Kyiv'))->setTime(9, 0);
 
         $set = $this->set($car, $this->user(), $at, 'з завданням')->setTask(null);
 
@@ -168,8 +168,8 @@ class ScheduleTest extends KernelTestCase
     {
         $car = $this->fleet->saveCar(null, ['carNumber' => $carNumber, 'model' => 'Renault Master']);
 
-        $at = new DateTime('now', new DateTimeZone('Europe/Kyiv'))->modify($when);
-        $at->setTime((int) $at->format('H'), 0);
+        $at = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))->modify($when);
+        $at = $at->setTime((int) $at->format('H'), 0);
 
         $set = $this->set($car, $this->user(), $at, $task);
 
@@ -192,7 +192,7 @@ class ScheduleTest extends KernelTestCase
         return $user;
     }
 
-    private function set(Car $car, TelegramUser $user, DateTime $at, string $task): ScheduledSet
+    private function set(Car $car, TelegramUser $user, DateTimeImmutable $at, string $task): ScheduledSet
     {
         return new ScheduledSet()
             ->setCar($car)

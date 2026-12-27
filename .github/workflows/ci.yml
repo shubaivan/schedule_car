@@ -1,7 +1,7 @@
 name: CI
 
 # Gates of every change: composer validate -> format -> static analysis -> tests
-# (PostgreSQL 14 like production) -> CRM frontend type-check and build ->
+# (PostgreSQL 17 like production) -> CRM frontend type-check and build ->
 # OSV scan of both lockfiles. All jobs are self-contained (no reusable workflows).
 on:
     push:
@@ -156,24 +156,24 @@ jobs:
             -   name: Warm up container
                 env:
                     APP_ENV: dev
-                    DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=14&charset=utf8
+                    DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=17&charset=utf8
                 run: php bin/console cache:warmup --env=dev
 
             -   name: Analyse
                 env:
-                    DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=14&charset=utf8
+                    DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=17&charset=utf8
                 run: php vendor/bin/phpstan analyse -c phpstan.dist.neon --no-progress --memory-limit=1G
 
     tests:
-        name: Tests (PostgreSQL 14)
+        name: Tests (PostgreSQL 17)
         needs: composer
         runs-on: ubuntu-latest
         timeout-minutes: 20
 
         services:
             postgres:
-                # Production runs PostgreSQL 14 (plan, zayavky).
-                image: postgres:14
+                # Production runs PostgreSQL 17 (plan).
+                image: postgres:17
                 env:
                     POSTGRES_USER: postgres
                     POSTGRES_PASSWORD: postgres
@@ -188,7 +188,7 @@ jobs:
 
         env:
             # Doctrine adds dbname_suffix "_test" in the test env: app -> app_test.
-            DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=14&charset=utf8
+            DATABASE_URL: postgresql://app:app@127.0.0.1:5432/app?serverVersion=17&charset=utf8
 
         steps:
             -   name: Checkout repository

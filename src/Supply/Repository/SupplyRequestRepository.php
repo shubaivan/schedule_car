@@ -7,7 +7,7 @@ use App\Supply\Entity\Department;
 use App\Supply\Entity\SupplyComment;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Enum\SupplyStatus;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
@@ -141,7 +141,7 @@ class SupplyRequestRepository extends ServiceEntityRepository
             ->andWhere('r.needBy IS NOT NULL')
             ->andWhere('r.needBy < :today')
             ->andWhere('r.status IN (:open)')
-            ->setParameter('today', new DateTime('today', new DateTimeZone('Europe/Kyiv')))
+            ->setParameter('today', new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')))
             ->setParameter('open', SupplyStatus::openCases())
             ->orderBy('r.needBy', SortDirection::Ascending);
 
@@ -186,7 +186,7 @@ class SupplyRequestRepository extends ServiceEntityRepository
             $qb->andWhere('r.needBy IS NOT NULL')
                 ->andWhere('r.needBy < :today')
                 ->andWhere('r.status IN (:openForOverdue)')
-                ->setParameter('today', new DateTime('today', new DateTimeZone('Europe/Kyiv')))
+                ->setParameter('today', new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')))
                 ->setParameter('openForOverdue', SupplyStatus::openCases());
         }
 

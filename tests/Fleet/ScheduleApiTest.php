@@ -8,7 +8,7 @@ use App\Entity\ScheduledSet;
 use App\Entity\TelegramUser;
 use App\Service\CrmLoginLink;
 use App\Supply\Enum\SupplyRole;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
@@ -88,7 +88,7 @@ class ScheduleApiTest extends WebTestCase
         $link->setDriver($driver);
         $this->em->persist($link);
 
-        $at = new DateTime('tomorrow', new DateTimeZone('Europe/Kyiv'))->setTime(8, 0);
+        $at = new DateTimeImmutable('tomorrow', new DateTimeZone('Europe/Kyiv'))->setTime(8, 0);
         $this->em->persist(
             new ScheduledSet()
                 ->setCar($car)

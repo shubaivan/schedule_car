@@ -18,7 +18,7 @@ use App\Warehouse\Enum\Tracking;
 use App\Warehouse\Exception\WarehouseException;
 use App\Warehouse\Repository\WhCategoryRepository;
 use App\Warehouse\Repository\WhItemRepository;
-use DateTime;
+use DateTimeImmutable;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -425,7 +425,7 @@ class WarehouseDirectory
         return number_format((float) $value, 2, '.', '');
     }
 
-    private function date(mixed $value): ?DateTime
+    private function date(mixed $value): ?DateTimeImmutable
     {
         $value = trim((string) $value);
 
@@ -433,7 +433,7 @@ class WarehouseDirectory
             return null;
         }
 
-        $date = DateTime::createFromFormat('!Y-m-d', $value);
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         if ($date === false) {
             throw new WarehouseException('Дата — у форматі РРРР-ММ-ДД.');

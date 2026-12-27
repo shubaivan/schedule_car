@@ -11,7 +11,7 @@ use App\Supply\Dto\PurchaseInput;
 use App\Supply\Entity\SupplyPurchase;
 use App\Supply\Entity\SupplyRequest;
 use App\Supply\Exception\SupplyException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -160,7 +160,7 @@ class RecordPurchase
             ->setPayment($input->payment)
             ->setVatIncluded($input->vatIncluded)
             ->setInvoiceNumber($input->invoiceNumber)
-            ->setPurchasedAt($input->purchasedAt ?? new DateTime('today', new DateTimeZone('Europe/Kyiv')));
+            ->setPurchasedAt($input->purchasedAt ?? new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv')));
     }
 
     /** Порожнє поле — це «не вказано», а не нуль. */

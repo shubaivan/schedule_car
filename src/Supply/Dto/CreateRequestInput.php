@@ -4,7 +4,7 @@ namespace App\Supply\Dto;
 
 use App\Supply\Entity\Department;
 use App\Supply\Enum\Unit;
-use DateTime;
+use DateTimeImmutable;
 
 /** Те, що вводить робітник — у боті або в CRM. */
 class CreateRequestInput
@@ -13,7 +13,7 @@ class CreateRequestInput
         public string $item,
         public string $quantity,
         public Unit $unit,
-        public ?DateTime $needBy = null,
+        public ?DateTimeImmutable $needBy = null,
         public bool $urgent = false,
         public ?string $site = null,
         public ?string $note = null,

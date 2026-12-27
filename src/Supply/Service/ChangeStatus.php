@@ -10,7 +10,7 @@ use App\Supply\Entity\SupplyRequest;
 use App\Supply\Entity\SupplyStatusLog;
 use App\Supply\Enum\SupplyStatus;
 use App\Supply\Exception\SupplyException;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -87,7 +87,7 @@ class ChangeStatus
 
         $request->setStatus($to);
         $request->setClosedAt($to->isFinal() || $to === SupplyStatus::Rejected
-            ? new DateTime('now', new DateTimeZone('Europe/Kyiv'))
+            ? new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv'))
             : null);
 
         $log = new SupplyStatusLog()

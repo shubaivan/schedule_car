@@ -8,7 +8,7 @@ use App\Fleet\Service\ScheduleBoard;
 use App\Fleet\Service\TripFormatter;
 use App\Service\ChatScreen;
 use App\Telegram\Start\Command\StartCommand;
-use DateTime;
+use DateTimeImmutable;
 use DateTimeZone;
 use SergiX44\Nutgram\Nutgram;
 use SergiX44\Nutgram\Telegram\Types\Keyboard\InlineKeyboardButton;
@@ -51,10 +51,10 @@ class FleetSchedule
 
     public function show(Nutgram $bot, int $offsetDays = 0): void
     {
-        $from = new DateTime('today', new DateTimeZone('Europe/Kyiv'));
+        $from = new DateTimeImmutable('today', new DateTimeZone('Europe/Kyiv'));
 
         if ($offsetDays !== 0) {
-            $from->modify(sprintf('%+d days', $offsetDays));
+            $from = $from->modify(sprintf('%+d days', $offsetDays));
         }
 
         $to = (clone $from)->modify(sprintf('+%d days', self::DAYS));
@@ -67,7 +67,7 @@ class FleetSchedule
     }
 
     /** @return string[] */
-    private function lines(DateTime $from, DateTime $to): array
+    private function lines(DateTimeImmutable $from, DateTimeImmutable $to): array
     {
         $lines = [sprintf(
             '📅 <b>Розклад машин</b> — %s…%s',
@@ -95,7 +95,7 @@ class FleetSchedule
 
         foreach ($this->byDayAndCar($sets) as $day => $byCar) {
             $lines[] = '';
-            $lines[] = '<b>' . $this->formatter->day(new DateTime($day, new DateTimeZone('Europe/Kyiv'))) . '</b>';
+            $lines[] = '<b>' . $this->formatter->day(new DateTimeImmutable($day, new DateTimeZone('Europe/Kyiv'))) . '</b>';
 
             foreach ($byCar as $carId => $daySets) {
                 if ($shown >= self::MAX_SLOTS) {
