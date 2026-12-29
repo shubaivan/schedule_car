@@ -74,7 +74,7 @@ class PlanAccessTest extends TestCase
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($token, null, ['ROLE_SUPPLY_MANAGER']));
     }
 
-    public function testCompetitorPricesOnlyForDirectorAndNamedPeople(): void
+    public function testCompetitorPricesForDirectorSuperadminAndNamedPeople(): void
     {
         $access = new PlanAccess();
 
@@ -84,7 +84,7 @@ class PlanAccessTest extends TestCase
             self::assertFalse($access->can($this->user($role, SupplyRole::Admin), PlanCapability::PricesView), $role->value);
         }
 
-        self::assertFalse($access->can($this->user(WorkRole::Production, SupplyRole::Worker)->setSuperadmin(true), PlanCapability::PricesView), 'Суперадмін — лише через роль або прапорець');
+        self::assertTrue($access->can($this->user(WorkRole::Production, SupplyRole::Worker)->setSuperadmin(true), PlanCapability::PricesView), 'Суперадмін бачить усе');
 
         $economist = $this->user(WorkRole::Accountant, SupplyRole::Worker)->setPlanPricesAccess(true);
         self::assertTrue($access->can($economist, PlanCapability::PricesView), 'Особистий прапорець — без зміни ролі');

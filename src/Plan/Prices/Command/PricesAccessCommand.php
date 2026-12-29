@@ -53,7 +53,11 @@ final class PricesAccessCommand extends Command
 
             foreach ($this->users->findBy([], ['id' => 'ASC']) as $u) {
                 if ($this->access->can($u, PlanCapability::PricesView)) {
-                    $rows[] = [(string) $u->getId(), $u->displayName(), (string) $u->getPhoneNumber(), $u->hasPlanPricesAccess() ? 'особисто' : 'роль: ' . $u->getWorkRole()->label()];
+                    $rows[] = [(string) $u->getId(), $u->displayName(), (string) $u->getPhoneNumber(), match (true) {
+                        $u->isSuperadmin() => 'суперадмін',
+                        $u->hasPlanPricesAccess() => 'особисто',
+                        default => 'роль: ' . $u->getWorkRole()->label(),
+                    }];
                 }
             }
 
@@ -104,7 +108,7 @@ final class PricesAccessCommand extends Command
         $io->success(sprintf('%s: доступ до «Цін конкурентів» %s.', $who, $grant ? 'видано' : 'знято'));
 
         if (! $grant && $this->access->can($user, PlanCapability::PricesView)) {
-            $io->note('Людина й далі бачить розділ — через свою роль («Ролі й доступ»).');
+            $io->note($user->isSuperadmin() ? 'Людина й далі бачить розділ — вона суперадмін.' : 'Людина й далі бачить розділ — через свою роль («Ролі й доступ»).');
         }
 
         return Command::SUCCESS;

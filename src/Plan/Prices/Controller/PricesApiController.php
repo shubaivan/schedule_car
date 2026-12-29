@@ -23,8 +23,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * «Ціни конкурентів» (/api/plan/prices): лише директор і економіст (PLAN_PRICES_VIEW —
- * право ролі на «Ролі й доступ» або особистий прапорець `plan:prices:access`).
+ * «Ціни конкурентів» (/api/plan/prices): директор, економіст і суперадмін (PLAN_PRICES_VIEW —
+ * право ролі на «Ролі й доступ», особистий прапорець `plan:prices:access` або суперадмін).
  * Записи без X-Requested-With не приймаються (як склад і контрагенти — замість CSRF).
  */
 #[Route('/api/plan/prices')]

@@ -16,7 +16,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * «Ціни конкурентів»: хто бачить, таблиця з останнього знімка, рішення економіста,
+ * «Ціни конкурентів»: хто бачить (директор, економіст, суперадмін), таблиця з останнього знімка, рішення економіста,
  * завантаження прайсу файлом і CSV. Наш прайс — tests/Plan/Prices/fixtures (PLAN_OUR_PRICES_DIR).
  */
 class PricesApiTest extends WebTestCase
@@ -43,7 +43,7 @@ class PricesApiTest extends WebTestCase
         parent::tearDown();
     }
 
-    /** @return iterable<string, array{WorkRole, bool, bool}> */
+    /** @return iterable<string, array{WorkRole, bool, bool, 3?: bool}> */
     public static function people(): iterable
     {
         yield 'директор' => [WorkRole::Director, false, true];
@@ -52,12 +52,13 @@ class PricesApiTest extends WebTestCase
         yield 'менеджер з продажу' => [WorkRole::Manager, false, false];
         yield 'адміністратор' => [WorkRole::Admin, false, false];
         yield 'виробництво' => [WorkRole::Production, false, false];
+        yield 'суперадмін' => [WorkRole::Production, false, true, true];
     }
 
     #[DataProvider('people')]
-    public function testOnlyDirectorAndEconomistSeePrices(WorkRole $role, bool $flag, bool $sees): void
+    public function testOnlyDirectorEconomistAndSuperadminSeePrices(WorkRole $role, bool $flag, bool $sees, bool $superadmin = false): void
     {
-        $this->browser->loginUser($this->person($role, $flag));
+        $this->browser->loginUser($this->person($role, $flag, $superadmin));
 
         foreach ([self::API, self::API . '/snapshots', self::API . '/export'] as $url) {
             $this->browser->request('GET', $url);
@@ -183,14 +184,15 @@ class PricesApiTest extends WebTestCase
         self::assertStringContainsString("'=HYPERLINK", (string) $this->browser->getResponse()->getContent(), 'формула з чужого сайту — як текст');
     }
 
-    private function person(WorkRole $role, bool $pricesFlag = false): TelegramUser
+    private function person(WorkRole $role, bool $pricesFlag = false, bool $superadmin = false): TelegramUser
     {
         $user = new TelegramUser()
             ->setTelegramId('pr-' . uniqid('', true))
             ->setFirstName('Тест-Ціни')
             ->setWorkRole($role)
             ->setSupplyRole(SupplyRole::Worker)
-            ->setPlanPricesAccess($pricesFlag);
+            ->setPlanPricesAccess($pricesFlag)
+            ->setSuperadmin($superadmin);
         $user->decideAccess(AccessStatus::Approved, null);
         $this->em->persist($user);
         $this->em->flush();
