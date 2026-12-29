@@ -74,6 +74,23 @@ class PlanAccessTest extends TestCase
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($token, null, ['ROLE_SUPPLY_MANAGER']));
     }
 
+    public function testCompetitorPricesOnlyForDirectorAndNamedPeople(): void
+    {
+        $access = new PlanAccess();
+
+        self::assertTrue($access->can($this->user(WorkRole::Director, SupplyRole::Worker), PlanCapability::PricesView));
+
+        foreach ([WorkRole::Admin, WorkRole::Manager, WorkRole::Accountant, WorkRole::Production, WorkRole::SysAdmin] as $role) {
+            self::assertFalse($access->can($this->user($role, SupplyRole::Admin), PlanCapability::PricesView), $role->value);
+        }
+
+        self::assertFalse($access->can($this->user(WorkRole::Production, SupplyRole::Worker)->setSuperadmin(true), PlanCapability::PricesView), 'Суперадмін — лише через роль або прапорець');
+
+        $economist = $this->user(WorkRole::Accountant, SupplyRole::Worker)->setPlanPricesAccess(true);
+        self::assertTrue($access->can($economist, PlanCapability::PricesView), 'Особистий прапорець — без зміни ролі');
+        self::assertSame('PLAN_PRICES_VIEW', PlanCapability::PricesView->attribute());
+    }
+
     private function user(WorkRole $work, SupplyRole $supply): TelegramUser
     {
         $user = new TelegramUser()->setPlanFullAccess(true)->setTelegramId('acc-' . uniqid())->setWorkRole($work)->setSupplyRole($supply);

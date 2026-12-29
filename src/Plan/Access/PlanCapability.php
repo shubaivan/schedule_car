@@ -29,6 +29,8 @@ enum PlanCapability: string
     case CounterpartiesEdit = 'counterparties.edit';
     /** Гроші контрагента: умови оплати, відстрочка, кредитний ліміт; архів. */
     case CounterpartiesFinance = 'counterparties.finance';
+    /** «Ціни конкурентів»: право ролі або особистий прапорець людини. */
+    case PricesView = 'prices.view';
 
     /** `warehouse.view` → `PLAN_WAREHOUSE_VIEW`. */
     public function attribute(): string

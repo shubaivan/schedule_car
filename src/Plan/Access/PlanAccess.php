@@ -68,6 +68,8 @@ final class PlanAccess
             PlanCapability::CounterpartiesEdit => RoleGrants::allows($work, RolePermission::CounterpartiesEdit) || $supply->canManage(),
             // Кредитний ліміт, відстрочка й архів — рішення про гроші: бухгалтер і керівництво.
             PlanCapability::CounterpartiesFinance => RoleGrants::allows($work, RolePermission::CounterpartiesFinance),
+            // Не прихований розділ: директор і економіст можуть не мати повного доступу.
+            PlanCapability::PricesView => $user->hasPlanPricesAccess() || RoleGrants::allows($work, RolePermission::PricesCompare),
         };
     }
 
