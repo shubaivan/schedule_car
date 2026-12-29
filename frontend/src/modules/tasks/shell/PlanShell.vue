@@ -15,6 +15,7 @@ import { canEditWarehouse, canManageRoles, canSeeAdmin, canSeeSupply, canSeeTask
 import { WAREHOUSE_FULLSCREEN, WAREHOUSE_SPLIT } from '../../warehouse/routes'
 import { COUNTERPARTY_FORMS, COUNTERPARTY_FULLSCREEN, COUNTERPARTY_SPLIT } from '../../counterparties/routes'
 import { canSeeCounterparties } from '../../counterparties/access'
+import { canSeePrices } from '../../prices/access'
 import { zvApi } from '../../zvyazok/api'
 
 /**
@@ -51,6 +52,7 @@ const canWarehouse = computed(() => canSeeWarehouse(me.value))
 /** Склад на читання (продажі, бухгалтерія): «＋» там — задача, а не новий рух. */
 const writesWarehouse = computed(() => canEditWarehouse(me.value))
 const canCounterparties = computed(() => canSeeCounterparties(me.value))
+const canPrices = computed(() => canSeePrices(me.value))
 /** «Постачання» — прихований розділ без повного доступу; тоді в нижній панелі на його місці «Люди». */
 const canSupply = computed(() => canSeeSupply(me.value))
 /** «Звʼязок»: пункт меню й бейдж непрочитаних (опитування раз на 30 с; на самій сторінці — частіше). */
@@ -96,8 +98,16 @@ const onAdmin = computed(() => name.value.startsWith('admin') && name.value !== 
 const onRoles = computed(() => name.value === 'admin-roles')
 const onWarehouse = computed(() => name.value.startsWith('warehouse'))
 const onCounterparties = computed(() => name.value.startsWith('counterpart'))
+const onPrices = computed(() => name.value === 'prices')
 const onMore = computed(
-    () => onWarehouse.value || onCounterparties.value || name.value === 'tasks-profile' || onNotifications.value || onAdmin.value || (onStaff.value && canSupply.value),
+    () =>
+        onWarehouse.value ||
+        onCounterparties.value ||
+        onPrices.value ||
+        name.value === 'tasks-profile' ||
+        onNotifications.value ||
+        onAdmin.value ||
+        (onStaff.value && canSupply.value),
 )
 
 /** «＋» створює те, де людина зараз: у постачанні — заявку, на складі — рух (хто веде склад), у контрагентах — контрагента, деінде — задачу. */
@@ -196,6 +206,10 @@ onBeforeUnmount(() => {
             >
                 <Icon name="building" />
                 <span>Контраг.</span>
+            </router-link>
+            <router-link v-if="canPrices" :to="{ name: 'prices' }" class="p-rail-btn" :class="{ on: onPrices }" title="Ціни конкурентів" data-testid="rail-prices">
+                <Icon name="tag" />
+                <span>Ціни</span>
             </router-link>
             <router-link v-if="me?.fleet" :to="{ name: 'schedule' }" class="p-rail-btn" title="Автопарк">
                 <Icon name="truck" />

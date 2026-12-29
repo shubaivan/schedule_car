@@ -1,0 +1,304 @@
+/* «Ціни конкурентів» */
+.pr-page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+.pr-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+.pr-head h1 {
+    margin: 0;
+    font-size: 22px;
+}
+.pr-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.pr-tabs button {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.pr-tabs button.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+.pr-count {
+    min-width: 18px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--badge);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+.pr-status {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+.pr-err {
+    color: var(--danger);
+    font-weight: 600;
+}
+.pr-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.pr-bar .p-filter {
+    flex: 1 1 220px;
+    max-width: 320px;
+}
+.pr-bar select {
+    max-width: 260px;
+}
+.pr-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.pr-export {
+    margin-left: auto;
+    text-decoration: none;
+}
+.pr-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+.pr-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+.pr-table th,
+.pr-table td {
+    text-align: left;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+}
+.pr-table thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-2);
+    font-weight: 600;
+    white-space: nowrap;
+    z-index: 1;
+}
+.pr-table .pr-name {
+    min-width: 200px;
+}
+.pr-table .pr-name small,
+.pr-table .pr-src small {
+    display: block;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 400;
+    white-space: normal;
+}
+.pr-table .pr-num {
+    text-align: right;
+    white-space: nowrap;
+}
+.pr-table .pr-src {
+    min-width: 170px;
+}
+.pr-table .pr-src small a {
+    color: inherit;
+}
+.pr-diff {
+    font-weight: 600;
+}
+.pr-cheaper {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+.pr-cheaper small {
+    color: inherit;
+}
+.pr-dearer {
+    background: var(--green-soft);
+    color: var(--green);
+}
+.pr-level {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--slate-soft);
+    color: var(--slate);
+}
+.pr-level.pr-base,
+.pr-level.pr-approx {
+    background: var(--amber-soft);
+    color: var(--amber);
+}
+.pr-level.pr-ok {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+}
+.pr-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 4px;
+    margin-top: 4px;
+}
+.pr-actions button,
+.pr-undo {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font: 600 11.5px/1.3 var(--p-font);
+    cursor: pointer;
+}
+.pr-undo {
+    display: block;
+    margin: 4px 0 0 auto;
+    border: 0;
+    background: none;
+    color: var(--link);
+    padding: 0;
+}
+.pr-sort {
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    padding: 0;
+}
+.pr-sort.on::after {
+    content: ' ↑';
+}
+.pr-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+.pr-warn {
+    color: var(--amber);
+    white-space: pre-line;
+}
+.pr-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.pr-card h2 {
+    margin: 0;
+    font-size: 17px;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+.pr-card h2 a {
+    font-size: 13px;
+    font-weight: 400;
+}
+.pr-upload {
+    align-self: flex-start;
+    position: relative;
+    overflow: hidden;
+}
+.pr-upload input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+.pr-upload.busy {
+    opacity: 0.7;
+}
+
+@media (max-width: 720px) {
+    .pr-page {
+        padding: 10px;
+    }
+    .pr-head h1 {
+        font-size: 19px;
+    }
+    .pr-bar .p-filter,
+    .pr-bar select {
+        max-width: none;
+        flex: 1 1 100%;
+    }
+    .pr-export {
+        margin-left: 0;
+    }
+    .pr-table {
+        font-size: 13px;
+    }
+    .pr-table .pr-name {
+        min-width: 150px;
+        position: sticky;
+        left: 0;
+        background: var(--surface);
+        z-index: 1;
+    }
+
+    /* На телефоні порівняння — картками: назва й наша ціна, під ними пари «конкурент — різниця». */
+    .pr-cmp,
+    .pr-cmp tbody {
+        display: block;
+    }
+    .pr-cmp thead {
+        display: none;
+    }
+    .pr-cmp tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        border-bottom: 1px solid var(--border);
+    }
+    .pr-cmp td {
+        display: block;
+        border: 0;
+    }
+    .pr-cmp td.pr-name {
+        position: static;
+        min-width: 0;
+    }
+    .pr-cmp td.pr-src::before {
+        content: attr(data-src);
+        display: block;
+        font-size: 11px;
+        color: var(--text-muted);
+    }
+}

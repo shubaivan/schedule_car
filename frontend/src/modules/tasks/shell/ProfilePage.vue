@@ -7,6 +7,7 @@ import { useTasks } from '../store'
 import { useSession } from '../../../app/store'
 import { canManageRoles, canSeeAdmin, canSeeDrive, canSeeSupply, canSeeWarehouse } from '../../admin/access'
 import { canSeeCounterparties } from '../../counterparties/access'
+import { canSeePrices } from '../../prices/access'
 import { call } from '../../../app/api'
 
 /** «Я»: хто я в Плані, тема оформлення, інші розділи й вихід. */
@@ -111,6 +112,10 @@ const THEMES: { value: Theme; label: string; icon: string }[] = [
             <router-link v-if="canSeeCounterparties(session.user)" :to="{ name: 'counterparties' }">
                 <Icon name="building" />
                 Контрагенти
+            </router-link>
+            <router-link v-if="canSeePrices(session.user)" :to="{ name: 'prices' }">
+                <Icon name="tag" />
+                Ціни конкурентів
             </router-link>
             <router-link v-if="session.user?.fleet" :to="{ name: 'schedule' }">
                 <Icon name="truck" />
