@@ -39,6 +39,8 @@ enum RolePermission: string
     case CounterpartiesEdit = 'counterparties.edit';
     /** Умови оплати, відстрочка, кредитний ліміт, архів контрагентів. */
     case CounterpartiesFinance = 'counterparties.finance';
+    /** Порівняння наших цін з цінами конкурентів — комерційна таємниця: директор і економіст. */
+    case PricesCompare = 'prices.compare';
     /**
      * Приховані розділи (Постачання, Склад, Контрагенти, Автопарк, Диск) усій ролі.
      * Олександр 17.11: повний доступ видає суперадмін — тож і цю клітинку змінює лише він.
@@ -59,6 +61,7 @@ enum RolePermission: string
             self::CounterpartiesView => 'Контрагенти: бачить',
             self::CounterpartiesEdit => 'Контрагенти: заводить і править',
             self::CounterpartiesFinance => 'Контрагенти: гроші й архів',
+            self::PricesCompare => 'Ціни конкурентів',
             self::SectionsFull => 'Приховані розділи (Постачання, Склад, Контрагенти, Автопарк, Диск)',
         };
     }
@@ -69,7 +72,7 @@ enum RolePermission: string
             self::TasksAccess, self::TasksSeeAll, self::TasksEditAny, self::TasksDecide, self::TasksDelete => 'Задачі',
             self::Zvyazok => 'Звʼязок',
             self::StaffManage => 'Люди',
-            self::LeadsReceive, self::CounterpartiesView, self::CounterpartiesEdit, self::CounterpartiesFinance => 'Продажі й контрагенти',
+            self::LeadsReceive, self::CounterpartiesView, self::CounterpartiesEdit, self::CounterpartiesFinance, self::PricesCompare => 'Продажі й контрагенти',
             self::SectionsFull => 'Розділи',
         };
     }
@@ -87,6 +90,8 @@ enum RolePermission: string
             self::LeadsReceive => in_array($role, [WorkRole::Manager, WorkRole::Director, WorkRole::Admin], true),
             self::CounterpartiesView, self::CounterpartiesEdit => in_array($role, [WorkRole::Admin, WorkRole::Director, WorkRole::Manager, WorkRole::Accountant, WorkRole::SysAdmin], true),
             self::CounterpartiesFinance => in_array($role, [WorkRole::Admin, WorkRole::Director, WorkRole::Accountant, WorkRole::SysAdmin], true),
+            // Олександр 28.12: лише дирекція; економісту — окремо (роль або картка людини).
+            self::PricesCompare => $role === WorkRole::Director,
             self::SectionsFull => false,
         };
     }
@@ -123,6 +128,7 @@ enum RolePermission: string
     public function superadminOnly(): bool
     {
         // «Веде людей» дає заводити картки — через неї роль обходила б «Ролі й доступ».
-        return $this === self::SectionsFull || $this === self::StaffManage;
+        // «Ціни конкурентів» — комерційна таємниця: адмін не відкриває її сам собі.
+        return in_array($this, [self::SectionsFull, self::StaffManage, self::PricesCompare], true);
     }
 }

@@ -9,6 +9,7 @@ import { planRoutes } from '../modules/plan/routes'
 import { filesRoutes } from '../modules/files/routes'
 import { warehouseRoutes } from '../modules/warehouse/routes'
 import { counterpartiesRoutes } from '../modules/counterparties/routes'
+import { pricesRoutes } from '../modules/prices/routes'
 import { zvyazokRoutes } from '../modules/zvyazok/routes'
 
 /**
@@ -24,6 +25,7 @@ const modules: RouteRecordRaw[][] = [
     filesRoutes,
     warehouseRoutes,
     counterpartiesRoutes,
+    pricesRoutes,
     zvyazokRoutes,
     adminRoutes,
     notificationsRoutes,

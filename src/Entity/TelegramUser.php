@@ -125,6 +125,10 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
     #[ORM\Column(name: 'plan_full_access', type: 'boolean', nullable: false, options: ['default' => false])]
     private bool $planFullAccess = false;
 
+    /** «Ціни конкурентів» особисто цій людині (економіст), без зміни всієї ролі. Консоль `plan:prices:access`. */
+    #[ORM\Column(name: 'plan_prices_access', type: 'boolean', nullable: false, options: ['default' => false])]
+    private bool $planPricesAccess = false;
+
     /**
      * Коли людина САМА задала пароль за посиланням із бота (PasswordSetup). На «Плані» вхід
      * за паролем — лише з цією позначкою: старі паролі (задані адміном, консоллю, демо)
@@ -548,6 +552,18 @@ class TelegramUser implements UserInterface, PasswordAuthenticatedUserInterface,
     public function setPlanFullAccess(bool $planFullAccess): static
     {
         $this->planFullAccess = $planFullAccess;
+
+        return $this;
+    }
+
+    public function hasPlanPricesAccess(): bool
+    {
+        return $this->planPricesAccess;
+    }
+
+    public function setPlanPricesAccess(bool $planPricesAccess): static
+    {
+        $this->planPricesAccess = $planPricesAccess;
 
         return $this;
     }

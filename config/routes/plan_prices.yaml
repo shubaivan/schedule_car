@@ -1,0 +1,6 @@
+# «Ціни конкурентів» (/api/plan/prices).
+plan_prices:
+    resource:
+        path: ../../src/Plan/Prices/Controller/
+        namespace: App\Plan\Prices\Controller
+    type: attribute
