@@ -25,3 +25,7 @@ PATH=/usr/local/bin:/usr/bin:/bin
 # Кошик задач: задачі, що пролежали там довше 30 днів, — остаточно (з файлами й превʼю на диску) — щоночі 03:50.
 # Журнал подій лишається; копії на Google Диску не чіпаються. Перевірити: tasks:trash:purge --dry-run
 50 3 * * * deploy cd /var/www/plan && flock -n /tmp/plan-tasks-trash.lock php8.5 bin/console tasks:trash:purge --env=prod >> /var/log/plan-cron.log 2>&1
+
+# Ціни Ковальської для «Цін конкурентів» — щопонеділка 05:10 (до початку дня; ~6 хв, запит раз на 3,5 с, лише дозволене robots.txt).
+# Збій не стирає попередні ціни. Перевірити: plan:prices:collect --dry-run --category=jumpers-bar
+10 5 * * 1 deploy cd /var/www/plan && flock -n /tmp/plan-prices.lock php8.5 bin/console plan:prices:collect --env=prod >> /var/log/plan-cron.log 2>&1
