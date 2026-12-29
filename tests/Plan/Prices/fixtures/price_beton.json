@@ -1,0 +1,14 @@
+{
+    "date": "01.11.2026",
+    "beton": [
+        {"group": "Бетон", "rows": [
+            {"name": "БСГ В25 (М350) Р3 F150 W6", "summer": 4000, "winter": 4200},
+            {"name": "БСГ В7,5 (М100) Р1 F50", "summer": 3830, "winter": null}
+        ]}
+    ],
+    "mortar": [
+        {"group": "Розчини", "rows": [
+            {"name": "РЦ М100 П8", "summer": 3550, "winter": null}
+        ]}
+    ]
+}
